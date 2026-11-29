@@ -1,0 +1,378 @@
+// CAP_G02 — Two-Sided Sourcing App, Phase 1 Build
+// Data model per the BRD's "Data model" section (14 entities + SpecTemplate).
+//
+// Conventions used throughout, stated once here rather than repeated per field:
+// - All money amounts are stored as Int paise (NFR-7: no floating point in the
+//   money path). Fields named *Paise make this explicit at the column level
+//   even where the BRD's own table used a shorter name (e.g. "rate" -> ratePaise).
+// - gstPercent is stored as basis points (Int), e.g. 1800 = 18.00%, for the
+//   same reason -- it feeds the landed-cost calculation.
+// - Rfq.specCard and SpecTemplate.fields are JSON. Every spec-card field is
+//   shaped { value, assumed: boolean } per the BRD; that shape is enforced in
+//   application code (lib/spec-card.ts), not in the schema.
+// - AgentRun.input / AgentRun.output are JSON, one row per model call, used as
+//   both the audit trail and the capstone's evaluation evidence.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum UserRole {
+  BUYER
+  SUPPLIER
+}
+
+enum ProductType {
+  WOVEN_HDPE_BAG
+  WOVEN_PP_BAG
+  LDPE_LINER
+  BOPP_BAG
+}
+
+enum DeliveryBasis {
+  EX_WORKS
+  FOR_DESTINATION
+  DELIVERED
+}
+
+enum RfqStatus {
+  DRAFT
+  OPEN
+  NEGOTIATING
+  ORDERED
+  CLOSED
+  CANCELLED
+}
+
+enum RfqInviteStatus {
+  INVITED
+  VIEWED
+  QUOTED
+  DECLINED
+  NO_RESPONSE
+  ACCEPTED
+  CLOSED_NOT_SELECTED
+}
+
+// FR-S7: the decline reason is a fixed set, persisted on the invite.
+enum DeclineReason {
+  OUT_OF_STOCK
+  QTY_TOO_SMALL
+  WRONG_GRADE
+  CANNOT_MEET_DATE
+  OTHER
+}
+
+enum QuoteStatus {
+  ACTIVE
+  SUPERSEDED
+  ACCEPTED
+  NOT_SELECTED
+}
+
+enum SenderRole {
+  BUYER
+  SUPPLIER
+  SYSTEM
+}
+
+// Message.kind -- free text vs. structured quote/counter vs. system log line
+// (every Hold state change is written as a system message per the BRD).
+enum MessageKind {
+  TEXT
+  QUOTE
+  COUNTER_OFFER
+  SYSTEM
+}
+
+enum OrderStatus {
+  CREATED
+  DISPATCHED
+  DELIVERED
+  DISPUTED
+  CLOSED
+  CANCELLED
+}
+
+// BRD: "Simulated behind PaymentAdapter. All four states are real and
+// persisted." The four are FUNDED / DELIVERY_CONFIRMED / RELEASED / DISPUTED.
+// INITIATED is our own bookkeeping state for the moment the Hold row is
+// created (PO generated) but not yet funded -- flagged here since the BRD's
+// table didn't name a fifth state explicitly.
+enum HoldState {
+  INITIATED
+  FUNDED
+  DELIVERY_CONFIRMED
+  RELEASED
+  DISPUTED
+}
+
+enum DisputeState {
+  OPEN
+  ESCALATED
+  RESOLVED
+}
+
+enum NotificationChannel {
+  IN_APP
+  CONSOLE
+  WHATSAPP
+}
+
+enum NotificationState {
+  PENDING
+  SENT
+  FAILED
+}
+
+// ---------------------------------------------------------------------------
+// Core entities
+// ---------------------------------------------------------------------------
+
+model User {
+  id        String   @id @default(uuid())
+  role      UserRole
+  name      String
+  phone     String   @unique
+  email     String?
+  createdAt DateTime @default(now())
+
+  buyerProfile    BuyerProfile?
+  supplierProfile SupplierProfile?
+
+  rfqsAsBuyer      Rfq[]          @relation("RfqBuyer")
+  ordersAsBuyer    Order[]        @relation("OrderBuyer")
+  ordersAsSupplier Order[]        @relation("OrderSupplier")
+  approvedMessages Message[]      @relation("MessageApprover")
+  disputesRaised   Dispute[]      @relation("DisputeRaisedBy")
+  notifications    Notification[]
+  agentRunsAsActor AgentRun[]     @relation("AgentRunActor")
+  trackRecords     TrackRecord[]
+
+  @@map("users")
+}
+
+model BuyerProfile {
+  userId       String  @id
+  user         User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  businessName String
+  city         String
+  gstin        String?
+
+  @@map("buyer_profiles")
+}
+
+model SupplierProfile {
+  userId       String        @id
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  businessName String
+  city         String
+  gstin        String
+  productTypes ProductType[]
+  minOrderQty  Int
+  // Non-price autonomy dial only (FR-S5). Shape enforced in app code:
+  // { acknowledge: bool, shareCatalogue: bool, confirmStock: bool,
+  //   followUp: bool, resendQuote: bool }. QUOTE_SEND / ORDER_ACCEPT are
+  // never represented here -- the server rejects those regardless of
+  // what this JSON contains.
+  autonomy     Json
+
+  rfqInvites RfqInvite[]
+
+  @@map("supplier_profiles")
+}
+
+model Rfq {
+  id                String    @id @default(uuid())
+  buyerId           String
+  buyer             User      @relation("RfqBuyer", fields: [buyerId], references: [id])
+  status            RfqStatus @default(DRAFT)
+  // { [fieldName]: { value: ..., assumed: boolean } } against the active
+  // SpecTemplate for the category. See lib/spec-card.ts for the typed shape.
+  specCard          Json
+  priceBandMinPaise Int?
+  priceBandMaxPaise Int?
+  createdAt         DateTime  @default(now())
+  closedAt          DateTime?
+
+  invites   RfqInvite[]
+  orders    Order[]
+  agentRuns AgentRun[]
+
+  @@map("rfqs")
+}
+
+model RfqInvite {
+  id            String          @id @default(uuid())
+  rfqId         String
+  rfq           Rfq             @relation(fields: [rfqId], references: [id])
+  supplierId    String
+  supplier      SupplierProfile @relation(fields: [supplierId], references: [userId])
+  threadId      String          @unique @default(uuid())
+  status        RfqInviteStatus @default(INVITED)
+  rankReason    String
+  declineReason DeclineReason?
+  invitedAt     DateTime        @default(now())
+  viewedAt      DateTime?
+  respondedAt   DateTime?
+
+  quotes   Quote[]
+  messages Message[]
+
+  @@unique([rfqId, supplierId])
+  @@map("rfq_invites")
+}
+
+model Quote {
+  id                 String        @id @default(uuid())
+  rfqInviteId        String
+  rfqInvite          RfqInvite     @relation(fields: [rfqInviteId], references: [id])
+  ratePaise          Int
+  rateUom            String // "KG" | "PIECES" | "BAG" etc., matches spec card quantityUom
+  freightAmountPaise Int
+  freightBasis       DeliveryBasis
+  paymentTermsDays   Int
+  gstBasisPoints     Int // e.g. 1800 = 18.00%
+  validUntil         DateTime
+  notes              String?
+  status             QuoteStatus   @default(ACTIVE)
+  createdAt          DateTime      @default(now())
+
+  orders Order[]
+
+  @@map("quotes")
+}
+
+model Message {
+  id               String      @id @default(uuid())
+  threadId         String
+  rfqInvite        RfqInvite   @relation(fields: [threadId], references: [threadId])
+  senderRole       SenderRole
+  senderId         String
+  kind             MessageKind
+  body             String
+  draftedByAgent   Boolean     @default(false)
+  approvedByUserId String?
+  approvedBy       User?       @relation("MessageApprover", fields: [approvedByUserId], references: [id])
+  createdAt        DateTime    @default(now())
+
+  @@map("messages")
+}
+
+model Order {
+  id          String      @id @default(uuid())
+  rfqId       String
+  rfq         Rfq         @relation(fields: [rfqId], references: [id])
+  quoteId     String      @unique
+  quote       Quote       @relation(fields: [quoteId], references: [id])
+  buyerId     String
+  buyer       User        @relation("OrderBuyer", fields: [buyerId], references: [id])
+  supplierId  String
+  supplier    User        @relation("OrderSupplier", fields: [supplierId], references: [id])
+  poNumber    String      @unique
+  amountPaise Int
+  status      OrderStatus @default(CREATED)
+  createdAt   DateTime    @default(now())
+
+  hold     Hold?
+  disputes Dispute[]
+
+  @@map("orders")
+}
+
+model Hold {
+  id                  String    @id @default(uuid())
+  orderId             String    @unique
+  order               Order     @relation(fields: [orderId], references: [id])
+  state               HoldState @default(INITIATED)
+  amountPaise         Int
+  fundedAt            DateTime?
+  deliveryConfirmedAt DateTime?
+  autoReleaseAt       DateTime?
+  releasedAt          DateTime?
+
+  @@map("holds")
+}
+
+model Dispute {
+  id                  String       @id @default(uuid())
+  orderId             String
+  order               Order        @relation(fields: [orderId], references: [id])
+  raisedByUserId      String
+  raisedBy            User         @relation("DisputeRaisedBy", fields: [raisedByUserId], references: [id])
+  specField           String // must name a real key on the order's spec card
+  description         String
+  state               DisputeState @default(OPEN)
+  resolvedAmountPaise Int?
+  resolvedAt          DateTime?
+
+  @@map("disputes")
+}
+
+model TrackRecord {
+  id                  String   @id @default(uuid())
+  partyId             String
+  party               User     @relation(fields: [partyId], references: [id])
+  partyRole           UserRole
+  onTimeRate          Float
+  specMatchRate       Float
+  medianResponseHours Float
+  disputeRate         Float
+  orderCount          Int
+  computedAt          DateTime @default(now())
+
+  @@map("track_records")
+}
+
+model Notification {
+  id              String              @id @default(uuid())
+  recipientUserId String
+  recipient       User                @relation(fields: [recipientUserId], references: [id])
+  channel         NotificationChannel
+  templateKey     String // e.g. "rfq.invited", "hold.funded" -- see docs/notification-templates.md
+  payload         Json
+  deepLink        String
+  state           NotificationState   @default(PENDING)
+  createdAt       DateTime            @default(now())
+  sentAt          DateTime?
+
+  @@map("notifications")
+}
+
+model AgentRun {
+  id           String    @id @default(uuid())
+  agentName    String // RequirementAgent | MatchAgent | NormaliseAgent | NegotiationAgent | QuoteComposerAgent | AutonomyAgent | ChaseAgent | OrchestratorService | SettlementService | RecordService
+  rfqId        String?
+  rfq          Rfq?      @relation(fields: [rfqId], references: [id])
+  actorUserId  String
+  actor        User      @relation("AgentRunActor", fields: [actorUserId], references: [id])
+  input        Json
+  output       Json
+  model        String // e.g. "gpt-4.1", or "deterministic" for non-LLM services
+  gateRequired Boolean   @default(false)
+  gatePassedAt DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@map("agent_runs")
+}
+
+// One row in this build: flexible packaging (per the BRD's scope).
+model SpecTemplate {
+  id       String @id @default(uuid())
+  category String @unique
+  // Field list + type for the category's spec card, e.g.
+  // [{ name: "productType", type: "enum", values: [...] }, ...]
+  fields   Json
+
+  @@map("spec_templates")
+}
