@@ -219,6 +219,7 @@ export default function InviteDetailPage({ params }: { params: Promise<{ inviteI
             <label className="flex flex-col gap-1">
               <span className="text-zinc-500">Payment terms (days)</span>
               <input
+                data-testid="quote-payment-terms-input"
                 type="number"
                 min="0"
                 value={form.paymentTermsDays}

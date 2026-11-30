@@ -20,9 +20,11 @@ import { loginAs, phoneForSupplierBusinessName, phoneAndNameForUserId, exactBusi
  *  - NormalisedSpecCard (this build's data model) does not carry
  *    `deliveryByDate` or `printing` fields, so step 2's assertion only
  *    checks productType/quantity/city.
- *  - The comparison board does not sort by landed cost (no
- *    cost-of-capital/credit-term ranking formula is implemented) -- step
- *    9's "ranks above" is a known gap against the BRD, not tested here.
+ *  - Step 9's landed-cost ranking is exercised in its own focused test
+ *    below ("landed-cost ranking inverts a higher nominal rate against
+ *    30-day terms"), not inline in this flow -- the quotes in this test
+ *    all use the same freight/terms/GST defaults, so they wouldn't
+ *    demonstrate the credit-term inversion the BRD's step 9 is about.
  *  - Step 14/15: SettlementService.confirmDelivery() releases the hold
  *    immediately (this was an explicit, already-tested design decision --
  *    see that file's own comment on why "confirm delivery" is one of the
@@ -40,10 +42,17 @@ import { loginAs, phoneForSupplierBusinessName, phoneAndNameForUserId, exactBusi
 const RAW_TEXT =
   "Need 500 kg of HDPE bags, rate band roughly ₹100–120 per kg, delivered to Indore within ten days.";
 
-async function quoteOnFirstInvite(page: Page, ratePaise: string) {
+async function quoteOnFirstInvite(
+  page: Page,
+  ratePaise: string,
+  options?: { paymentTermsDays?: string }
+) {
   await page.goto("/supplier");
   await page.locator('a[href^="/supplier/invites/"]').first().click();
   await page.getByTestId("quote-rate-input").fill(ratePaise);
+  if (options?.paymentTermsDays !== undefined) {
+    await page.getByTestId("quote-payment-terms-input").fill(options.paymentTermsDays);
+  }
   await page.getByTestId("submit-quote-button").click();
   // The quote form stays available after quoting (the supplier can revise
   // -- see supplier/invites/[inviteId]/page.tsx's canRespond comment), so
@@ -305,4 +314,90 @@ test("BRD demo script: 72h auto-release fires without a delivery confirmation", 
 
   await buyer.reload();
   await expect(buyer.getByText("RELEASED").first()).toBeVisible();
+});
+
+/**
+ * BRD demo script, step 9: "Comparison shows two quotes on landed cost,
+ * and the higher rate at 30-day terms ranks above the lower rate against
+ * advance." This is a focused test of FR-B8 (lib/landed-cost.ts owns the
+ * formula and has its own exhaustive unit tests; this is the UI/API
+ * wiring on top of it) rather than inline in the main flow above, because
+ * the main flow's quotes all share the same freight/terms/GST defaults
+ * and so never exercise the credit-term inversion this step is about.
+ *
+ * Two suppliers quote the same RFQ: one at a lower nominal rate against
+ * advance payment, the other at a slightly higher rate but 30-day credit
+ * terms. The 30-day credit discount (annualCostOfCapital/365 * days,
+ * applied to the rate) more than makes up the small rate gap, so the
+ * nominally higher-rate quote has the lower landed cost and is the one
+ * marked "Lowest landed cost" -- never the lower raw rate.
+ */
+test("landed-cost ranking inverts a higher nominal rate against 30-day terms", async ({
+  page: buyer,
+  browser,
+}) => {
+  await loginAs(buyer, BUYER_PHONE);
+  await buyer.getByTestId("new-rfq-button").click();
+  await buyer.waitForURL(/\/buyer\/rfqs\/[^/]+$/);
+  const rfqId = buyer.url().split("/").pop()!;
+
+  await buyer.getByTestId("raw-text-input").fill(RAW_TEXT); // 500 kg
+  await buyer.getByTestId("draft-rfq-button").click();
+
+  const matchResponsePromise = buyer.waitForResponse(
+    (r) => r.url().includes(`/api/rfqs/${rfqId}/match`) && r.request().method() === "POST"
+  );
+  await buyer.getByTestId("find-suppliers-button").click();
+  const matchJson = (await (await matchResponsePromise).json()) as {
+    shortlist: { supplierId: string; businessName: string | null }[];
+  };
+  expect(matchJson.shortlist.length).toBeGreaterThanOrEqual(2);
+  const [supplierLowerAdvance, supplierHigherThirtyDays] = matchJson.shortlist;
+  for (const s of matchJson.shortlist.slice(2)) {
+    if (!s.businessName) continue;
+    await buyer.locator("label").filter({ hasText: exactBusinessName(s.businessName!) }).locator('input[type="checkbox"]').uncheck();
+  }
+  await buyer.getByTestId("send-invites-button").click();
+  await expect(buyer.getByText("Comparison board")).toBeVisible();
+
+  const phoneLower = await phoneForSupplierBusinessName(supplierLowerAdvance.businessName!);
+  const phoneHigher = await phoneForSupplierBusinessName(supplierHigherThirtyDays.businessName!);
+
+  // ₹110/kg, advance (0-day terms) -- the form's defaults are 30d/18% GST/
+  // no freight, so only payment terms needs overriding here.
+  const pageLower = await openSupplierContext(browser, phoneLower);
+  await quoteOnFirstInvite(pageLower, "110", { paymentTermsDays: "0" });
+
+  // ₹111/kg (higher) but at the default 30-day terms.
+  const pageHigher = await openSupplierContext(browser, phoneHigher);
+  await quoteOnFirstInvite(pageHigher, "111");
+
+  const comparisonResponsePromise = buyer.waitForResponse(
+    (r) => r.url().includes(`/api/rfqs/${rfqId}/comparison`) && r.request().method() === "GET"
+  );
+  await buyer.reload();
+  const comparison = (await (await comparisonResponsePromise).json()) as {
+    id: string;
+    supplier: { businessName: string };
+    quotes: { ratePaise: number; paymentTermsDays: number }[];
+    landedCostPaise: number | null;
+    isLowestLandedCost: boolean;
+  }[];
+
+  const rowLower = comparison.find((r) => r.supplier.businessName === supplierLowerAdvance.businessName)!;
+  const rowHigher = comparison.find((r) => r.supplier.businessName === supplierHigherThirtyDays.businessName)!;
+
+  expect(rowLower.quotes[0].ratePaise).toBe(11_000);
+  expect(rowHigher.quotes[0].ratePaise).toBe(11_100);
+  // The higher nominal rate has the LOWER landed cost once the 30-day
+  // credit term is priced in, and is the one marked lowest -- not the
+  // lower raw rate against advance.
+  expect(rowHigher.landedCostPaise!).toBeLessThan(rowLower.landedCostPaise!);
+  expect(rowHigher.isLowestLandedCost).toBe(true);
+  expect(rowLower.isLowestLandedCost).toBe(false);
+
+  // And the UI reflects it: the higher-rate supplier's row carries the
+  // "Lowest landed cost" badge, the lower-rate one does not.
+  await expect(buyer.getByTestId(`lowest-landed-cost-badge-${rowHigher.id}`)).toBeVisible();
+  await expect(buyer.getByTestId(`lowest-landed-cost-badge-${rowLower.id}`)).not.toBeAttached();
 });

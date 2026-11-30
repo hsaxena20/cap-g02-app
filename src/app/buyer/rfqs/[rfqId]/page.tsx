@@ -52,6 +52,10 @@ interface ComparisonRow {
     paymentTermsDays: number;
     status: string;
   }[];
+  // Computed server-side (lib/landed-cost.ts), per FR-B8 -- the board
+  // ranks and marks the lowest on landed cost, never on raw rate.
+  landedCostPaise: number | null;
+  isLowestLandedCost: boolean;
 }
 interface InviteDetail {
   id: string;
@@ -384,6 +388,26 @@ export default function RfqDetailPage({ params }: { params: Promise<{ rfqId: str
                       {quote && (
                         <div className="mt-1 text-zinc-700 dark:text-zinc-300">
                           {paise(quote.ratePaise)}/{quote.rateUom} + {paise(quote.freightAmountPaise)} freight ({quote.freightBasis.replaceAll("_", " ")}), {quote.paymentTermsDays}d terms
+                        </div>
+                      )}
+                      {row.landedCostPaise !== null && (
+                        <div
+                          data-testid={`landed-cost-${row.id}`}
+                          className={
+                            row.isLowestLandedCost
+                              ? "mt-1 font-medium text-emerald-600 dark:text-emerald-400"
+                              : "mt-1 text-zinc-500"
+                          }
+                        >
+                          Landed cost: {paise(row.landedCostPaise)}/{quote?.rateUom}
+                          {row.isLowestLandedCost && (
+                            <span
+                              data-testid={`lowest-landed-cost-badge-${row.id}`}
+                              className="ml-2 rounded bg-emerald-100 px-1.5 py-0.5 text-xs text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300"
+                            >
+                              Lowest landed cost
+                            </span>
+                          )}
                         </div>
                       )}
                     </div>
