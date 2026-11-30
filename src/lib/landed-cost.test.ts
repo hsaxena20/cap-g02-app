@@ -4,6 +4,9 @@ import {
   rankByLandedCost,
   annualCostOfCapital,
   DEFAULT_ANNUAL_COST_OF_CAPITAL,
+  classifyAgainstAcceptedBand,
+  aboveBandThreshold,
+  DEFAULT_ABOVE_BAND_THRESHOLD,
 } from "./landed-cost";
 
 describe("annualCostOfCapital", () => {
@@ -167,5 +170,51 @@ describe("rankByLandedCost", () => {
 
   it("returns an empty array unchanged", () => {
     expect(rankByLandedCost([])).toEqual([]);
+  });
+});
+
+describe("aboveBandThreshold", () => {
+  const original = process.env.LANDED_COST_ABOVE_BAND_THRESHOLD;
+  afterEach(() => {
+    if (original === undefined) delete process.env.LANDED_COST_ABOVE_BAND_THRESHOLD;
+    else process.env.LANDED_COST_ABOVE_BAND_THRESHOLD = original;
+  });
+
+  it("defaults to 5% per the BRD's open-questions table", () => {
+    delete process.env.LANDED_COST_ABOVE_BAND_THRESHOLD;
+    expect(aboveBandThreshold()).toBe(DEFAULT_ABOVE_BAND_THRESHOLD);
+    expect(DEFAULT_ABOVE_BAND_THRESHOLD).toBe(0.05);
+  });
+
+  it("reads an override from config", () => {
+    process.env.LANDED_COST_ABOVE_BAND_THRESHOLD = "0.1";
+    expect(aboveBandThreshold()).toBe(0.1);
+  });
+});
+
+describe("classifyAgainstAcceptedBand (FR-S11)", () => {
+  beforeEach(() => {
+    delete process.env.LANDED_COST_ABOVE_BAND_THRESHOLD; // exercise the 5% default
+  });
+
+  it("classifies a landed cost at or below the accepted one as INSIDE", () => {
+    expect(classifyAgainstAcceptedBand(10_000, 10_000)).toBe("INSIDE");
+    expect(classifyAgainstAcceptedBand(9_000, 10_000)).toBe("INSIDE");
+  });
+
+  it("classifies up to and including 5% above as INSIDE", () => {
+    expect(classifyAgainstAcceptedBand(10_500, 10_000)).toBe("INSIDE"); // exactly +5%
+    expect(classifyAgainstAcceptedBand(10_499, 10_000)).toBe("INSIDE");
+  });
+
+  it("classifies more than 5% above as ABOVE", () => {
+    expect(classifyAgainstAcceptedBand(10_501, 10_000)).toBe("ABOVE");
+    expect(classifyAgainstAcceptedBand(13_000, 10_000)).toBe("ABOVE"); // +30%
+  });
+
+  it("respects a configured threshold", () => {
+    process.env.LANDED_COST_ABOVE_BAND_THRESHOLD = "0.1"; // 10%
+    expect(classifyAgainstAcceptedBand(10_800, 10_000)).toBe("INSIDE"); // +8%, under 10%
+    expect(classifyAgainstAcceptedBand(11_200, 10_000)).toBe("ABOVE"); // +12%, over 10%
   });
 });

@@ -32,10 +32,10 @@ import { loginAs, phoneForSupplierBusinessName, phoneAndNameForUserId, exactBusi
  *    call) rather than merely setting autoReleaseAt and waiting a further
  *    72h. The no-confirmation auto-release path (the demo clock actually
  *    firing release) is covered by the second test below instead.
- *  - Step 16's "ABOVE" quality-band labelling on a declined supplier's
- *    notice is not implemented -- the notice is a flat, deliberately
- *    generic message. The test asserts the stronger, load-bearing half of
- *    step 16 (no price, no winner, no count leaks), not the exact wording.
+ *  - Step 16's "ABOVE" quality-band labelling is asserted directly below
+ *    (FR-S11, via lib/landed-cost.ts's classifyAgainstAcceptedBand) --
+ *    A's quote is deliberately priced so the band genuinely comes out
+ *    ABOVE, not just a hand-picked label.
  *  - Step 17 (one-tap reorder) is not implemented; not tested.
  */
 
@@ -111,8 +111,12 @@ test("BRD demo script: RFQ through hold release, across buyer and supplier sides
   // part of this step this build doesn't do (QuoteComposerAgent's history
   // pre-fill exists, but isn't wired into this form -- the supplier enters
   // their own figures here, same as every other quote in this test) ------
+  // Rate and terms chosen deliberately (₹112/kg against advance payment)
+  // so that step 16's outcome notice to A genuinely lands ABOVE the
+  // accepted band once D's quote (₹106/kg, 30-day terms) is accepted --
+  // see the landed-cost assertion near that step.
   const pageA = await openSupplierContext(browser, phoneA);
-  await quoteOnFirstInvite(pageA, "110");
+  await quoteOnFirstInvite(pageA, "112", { paymentTermsDays: "0" });
 
   // --- Step 6: supplier B declines as out of stock, supplier C ignores --
   const pageB = await openSupplierContext(browser, phoneB);
@@ -225,12 +229,15 @@ test("BRD demo script: RFQ through hold release, across buyer and supplier sides
   expect(notice).toBeTruthy();
   expect(notice!.body).not.toMatch(/\d/); // no price, no "N suppliers" count
   expect(notice!.body.toLowerCase()).not.toContain(businessNameD.toLowerCase());
+  // Step 16, FR-S11: the only pricing signal A gets is INSIDE/ABOVE the
+  // accepted band -- never the accepted price, never the winner.
+  expect(notice!.body).toMatch(/\bABOVE the accepted band\b/);
 
   // --- Step 12: buyer funds the hold; D's thread shows payment confirmed
   // with the amount -------------------------------------------------------
   await buyer.goto(`/orders/${orderId}`);
   await buyer.getByTestId("fund-hold-button").click();
-  await expect(buyer.getByText("FUNDED")).toBeVisible();
+  await expect(buyer.getByTestId("hold-status-badge")).toHaveText("FUNDED");
 
   await pageD.goto("/supplier");
   await pageD.locator('a[href^="/supplier/invites/"]').first().click();
@@ -244,13 +251,13 @@ test("BRD demo script: RFQ through hold release, across buyer and supplier sides
   await pageD.getByTestId("invoice-number-input").fill("INV-E2E-0001");
   await pageD.getByTestId("eway-bill-input").fill("EWB-E2E-7788");
   await pageD.getByTestId("mark-dispatched-button").click();
-  await expect(pageD.getByText("DISPATCHED").first()).toBeVisible();
+  await expect(pageD.getByTestId("order-status-badge")).toHaveText("DISPATCHED");
 
   // --- Step 14: buyer confirms delivery -- this build's confirmDelivery()
   // releases the hold immediately (documented adaptation, see file header)
   await buyer.goto(`/orders/${orderId}`);
   await buyer.getByTestId("confirm-delivery-button").click();
-  await expect(buyer.getByText("RELEASED").first()).toBeVisible();
+  await expect(buyer.getByTestId("hold-status-badge")).toHaveText("RELEASED");
 });
 
 /**
@@ -298,7 +305,7 @@ test("BRD demo script: 72h auto-release fires without a delivery confirmation", 
   await orderNavigation;
 
   await buyer.getByTestId("fund-hold-button").click();
-  await expect(buyer.getByText("FUNDED")).toBeVisible();
+  await expect(buyer.getByTestId("hold-status-badge")).toHaveText("FUNDED");
   // Deliberately no confirm-delivery-button click here.
   const orderId = buyer.url().split("/").pop()!;
 
@@ -313,7 +320,7 @@ test("BRD demo script: 72h auto-release fires without a delivery confirmation", 
   expect(released.released).toContain(orderId);
 
   await buyer.reload();
-  await expect(buyer.getByText("RELEASED").first()).toBeVisible();
+  await expect(buyer.getByTestId("hold-status-badge")).toHaveText("RELEASED");
 });
 
 /**

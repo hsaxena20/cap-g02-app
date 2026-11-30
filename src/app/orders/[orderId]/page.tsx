@@ -102,7 +102,15 @@ export default function OrderDetailPage({ params }: { params: Promise<{ orderId:
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader title={order.poNumber} subtitle={paise(order.amountPaise)} action={<StatusBadge status={order.status} />} />
+      <PageHeader
+        title={order.poNumber}
+        subtitle={paise(order.amountPaise)}
+        action={
+          <span data-testid="order-status-badge">
+            <StatusBadge status={order.status} />
+          </span>
+        }
+      />
 
       <Card>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
@@ -162,7 +170,9 @@ export default function OrderDetailPage({ params }: { params: Promise<{ orderId:
         {hold ? (
           <>
             <div className="mb-3 flex items-center gap-2 text-sm">
-              <StatusBadge status={hold.state} />
+              <span data-testid="hold-status-badge">
+                <StatusBadge status={hold.state} />
+              </span>
               <span className="text-zinc-500">{paise(hold.amountPaise)}</span>
             </div>
             <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-zinc-500 sm:grid-cols-4">

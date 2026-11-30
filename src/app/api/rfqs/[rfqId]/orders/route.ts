@@ -7,6 +7,7 @@ import { accessDenied, badRequest, unauthenticated } from "@/lib/api/respond";
 import { prisma } from "@/lib/db/client";
 import { settlementService } from "@/lib/system";
 import type { NormalisedSpecCard } from "@/lib/agents/spec-card";
+import { computeLandedCostPaise, classifyAgainstAcceptedBand } from "@/lib/landed-cost";
 
 /**
  * POST /api/rfqs/[rfqId]/orders -- body { quoteId }. The buyer's own
@@ -76,19 +77,37 @@ export async function POST(
     // invariant, the notice posted to each closed invite's own thread names
     // no price and no winner -- a losing supplier learns only that this RFQ
     // was decided, never who won or at what rate.
+    //
+    // FR-S11: a supplier who DID quote also gets the one pricing signal the
+    // BRD allows -- whether his landed cost was INSIDE or ABOVE the
+    // accepted band (lib/landed-cost.ts). A supplier who never quoted
+    // (INVITED/VIEWED) has no rate to classify, so gets the base notice
+    // only.
     const others = await tx.rfqInvite.findMany({
       where: { rfqId, id: { not: quote.rfqInviteId }, status: { in: ["INVITED", "VIEWED", "QUOTED"] } },
-      select: { id: true, threadId: true },
+      select: {
+        id: true,
+        threadId: true,
+        quotes: { where: { status: "ACTIVE" }, orderBy: { createdAt: "desc" }, take: 1 },
+      },
     });
+    const acceptedLandedCostPaise = qty > 0 ? computeLandedCostPaise(quote, qty) : null;
     for (const other of others) {
       await tx.rfqInvite.update({ where: { id: other.id }, data: { status: "CLOSED_NOT_SELECTED" } });
+      const losingQuote = other.quotes[0];
+      let body = "This RFQ has been awarded to another supplier. Thank you for your quote.";
+      if (losingQuote && acceptedLandedCostPaise !== null) {
+        const losingLandedCostPaise = computeLandedCostPaise(losingQuote, qty);
+        const band = classifyAgainstAcceptedBand(losingLandedCostPaise, acceptedLandedCostPaise);
+        body += ` Your rate was ${band} the accepted band.`;
+      }
       await tx.message.create({
         data: {
           threadId: other.threadId,
           senderRole: "SYSTEM",
           senderId: "system",
           kind: "SYSTEM",
-          body: "This RFQ has been awarded to another supplier. Thank you for your quote.",
+          body,
         },
       });
     }

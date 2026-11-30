@@ -87,3 +87,46 @@ export function rankByLandedCost<T extends { landedCostPaise: number }>(
   const lowest = Math.min(...rows.map((r) => r.landedCostPaise));
   return rows.map((r) => ({ ...r, isLowestLandedCost: r.landedCostPaise === lowest }));
 }
+
+// --- FR-S11: the losing supplier's outcome notice ---------------------------
+//
+// "He is told he was not selected and, as the only pricing signal, whether
+// his rate was INSIDE or ABOVE the accepted band. ABOVE means his landed
+// cost exceeded the accepted one by more than 5%. Never the accepted price,
+// never the winner, never how many others quoted."
+
+export const DEFAULT_ABOVE_BAND_THRESHOLD = 0.05;
+
+/**
+ * The "how far above counts as ABOVE" threshold, per the BRD's
+ * open-questions table ("5%, in config"). Configurable the same way as
+ * annualCostOfCapital, for the same reason -- a business rule, not a
+ * constant to bury in code.
+ */
+export function aboveBandThreshold(): number {
+  const raw = process.env.LANDED_COST_ABOVE_BAND_THRESHOLD;
+  if (raw !== undefined) {
+    const parsed = Number(raw);
+    if (Number.isFinite(parsed) && parsed >= 0) return parsed;
+  }
+  return DEFAULT_ABOVE_BAND_THRESHOLD;
+}
+
+export type AcceptedBandLabel = "INSIDE" | "ABOVE";
+
+/**
+ * Classifies a losing quote's landed cost against the accepted (winning)
+ * quote's landed cost. This is the ONLY pricing signal a losing supplier
+ * ever receives -- never the accepted price itself, never the winner's
+ * identity, never how many other suppliers quoted (see the outcome-notice
+ * caller). Equal-or-below the accepted cost, and anything above it by no
+ * more than the threshold, is INSIDE; anything further above is ABOVE.
+ */
+export function classifyAgainstAcceptedBand(
+  losingLandedCostPaise: number,
+  acceptedLandedCostPaise: number
+): AcceptedBandLabel {
+  if (acceptedLandedCostPaise <= 0) return "INSIDE"; // degenerate guard; never expected in practice
+  const ratio = losingLandedCostPaise / acceptedLandedCostPaise;
+  return ratio > 1 + aboveBandThreshold() ? "ABOVE" : "INSIDE";
+}
