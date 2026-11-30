@@ -16,12 +16,17 @@ type FreightBasis = (typeof VALID_FREIGHT_BASIS)[number];
 /**
  * POST /api/invites/[inviteId]/quote -- body: the supplier's own price
  * numbers (ratePaise, rateUom, freightAmountPaise, freightBasis,
- * paymentTermsDays, gstBasisPoints, notes?). The numbers in this request
- * body ARE the quote -- QuoteComposerAgent only writes the message around
- * them (and the handler verifies it didn't change them; see that module).
- * Submitting this form IS the supplier's approval to send: there is no
- * separate agent-authored price anywhere in this path for a human to
- * approve after the fact.
+ * paymentTermsDays, gstBasisPoints, notes?), plus two optional spec
+ * fields (quotedGsm, quotedQuantity) the supplier states ONLY when their
+ * quote deviates from the RFQ's spec card -- left out or null means "I'm
+ * quoting exactly what was asked for." See lib/spec-deviations.ts for how
+ * these are compared against the spec card on the comparison board
+ * (FR-B8's second half). The numbers in this request body ARE the quote
+ * -- QuoteComposerAgent only writes the message around them (and the
+ * handler verifies it didn't change them; see that module). Submitting
+ * this form IS the supplier's approval to send: there is no separate
+ * agent-authored price anywhere in this path for a human to approve
+ * after the fact.
  */
 export async function POST(
   request: Request,
@@ -58,6 +63,21 @@ export async function POST(
     return badRequest(`freightBasis must be one of: ${VALID_FREIGHT_BASIS.join(", ")}`);
   }
   const freightBasis = body.freightBasis as FreightBasis;
+
+  const quotedGsm =
+    body.quotedGsm === undefined || body.quotedGsm === null || body.quotedGsm === ""
+      ? null
+      : Number(body.quotedGsm);
+  const quotedQuantity =
+    body.quotedQuantity === undefined || body.quotedQuantity === null || body.quotedQuantity === ""
+      ? null
+      : Number(body.quotedQuantity);
+  if (quotedGsm !== null && !Number.isFinite(quotedGsm)) {
+    return badRequest("quotedGsm must be a number");
+  }
+  if (quotedQuantity !== null && !Number.isFinite(quotedQuantity)) {
+    return badRequest("quotedQuantity must be a number");
+  }
 
   const invite = await prisma.rfqInvite.findUnique({ where: { id: inviteId } });
   if (!invite) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
@@ -112,6 +132,8 @@ export async function POST(
         paymentTermsDays: input.paymentTermsDays,
         gstBasisPoints: input.gstBasisPoints,
         notes: input.notes,
+        quotedGsm,
+        quotedQuantity,
         validUntil: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
       },
     });

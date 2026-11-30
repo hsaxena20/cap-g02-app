@@ -56,7 +56,16 @@ interface ComparisonRow {
   // ranks and marks the lowest on landed cost, never on raw rate.
   landedCostPaise: number | null;
   isLowestLandedCost: boolean;
+  // Computed server-side (lib/spec-deviations.ts), per FR-B8's second half --
+  // fields where the supplier's quote states a different value than the spec
+  // card asked for. Empty when the supplier is quoting exactly what was asked.
+  specDeviations: ("gsm" | "quantity")[];
 }
+
+const SPEC_DEVIATION_LABELS: Record<"gsm" | "quantity", string> = {
+  gsm: "GSM differs from request",
+  quantity: "Quantity differs from request",
+};
 interface InviteDetail {
   id: string;
   threadId: string;
@@ -408,6 +417,21 @@ export default function RfqDetailPage({ params }: { params: Promise<{ rfqId: str
                               Lowest landed cost
                             </span>
                           )}
+                        </div>
+                      )}
+                      {row.specDeviations.length > 0 && (
+                        <div
+                          data-testid={`spec-deviation-flag-${row.id}`}
+                          className="mt-1 flex flex-wrap gap-1"
+                        >
+                          {row.specDeviations.map((field) => (
+                            <span
+                              key={field}
+                              className="rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800 dark:bg-amber-900 dark:text-amber-300"
+                            >
+                              ⚠ {SPEC_DEVIATION_LABELS[field]}
+                            </span>
+                          ))}
                         </div>
                       )}
                     </div>

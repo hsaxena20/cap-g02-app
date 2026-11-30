@@ -260,6 +260,17 @@ model Quote {
   status             QuoteStatus   @default(ACTIVE)
   createdAt          DateTime      @default(now())
 
+  // FR-B8's second half: "Any quote deviating from the spec card is
+  // flagged against the field that differs." Null means "matches the
+  // RFQ's spec card" (the common case) -- a supplier states these only
+  // when their quote genuinely differs (e.g. can only supply 80gsm
+  // against a 90gsm ask). The deviation itself is computed deterministically
+  // (lib/spec-deviations.ts), never inferred by a model, same as landed
+  // cost -- a supplier's own stated number, compared to the buyer's own
+  // stated number.
+  quotedGsm      Int?
+  quotedQuantity Int?
+
   orders Order[]
 
   @@map("quotes")

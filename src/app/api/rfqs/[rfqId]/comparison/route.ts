@@ -6,6 +6,7 @@ import { accessDenied, unauthenticated } from "@/lib/api/respond";
 import { prisma } from "@/lib/db/client";
 import type { NormalisedSpecCard } from "@/lib/agents/spec-card";
 import { computeLandedCostPaise, rankByLandedCost } from "@/lib/landed-cost";
+import { computeSpecDeviations } from "@/lib/spec-deviations";
 
 /**
  * GET /api/rfqs/[rfqId]/comparison -- the buyer's own cross-supplier
@@ -16,7 +17,9 @@ import { computeLandedCostPaise, rankByLandedCost } from "@/lib/landed-cost";
  * Per FR-B8, quotes are ranked on landed cost, never on raw rate -- see
  * lib/landed-cost.ts for the formula. landedCostPaise/isLowestLandedCost
  * are attached only to rows that have a current (ACTIVE/ACCEPTED) quote;
- * a row with no quote has nothing to rank.
+ * a row with no quote has nothing to rank. specDeviations (FR-B8's second
+ * half, lib/spec-deviations.ts) lists the spec-card fields, if any, the
+ * quote's own stated numbers differ on.
  */
 export async function GET(
   _request: Request,
@@ -56,13 +59,20 @@ export async function GET(
 
   const withLandedCost = invites.map((invite) => {
     const quote = invite.quotes[0];
+    const specDeviations = quote && specCard ? computeSpecDeviations(quote, specCard) : [];
     if (!quote || quantity === null || quantity <= 0) {
-      return { ...invite, landedCostPaise: null as number | null, isLowestLandedCost: false };
+      return {
+        ...invite,
+        landedCostPaise: null as number | null,
+        isLowestLandedCost: false,
+        specDeviations,
+      };
     }
     return {
       ...invite,
       landedCostPaise: computeLandedCostPaise(quote, quantity),
       isLowestLandedCost: false,
+      specDeviations,
     };
   });
 

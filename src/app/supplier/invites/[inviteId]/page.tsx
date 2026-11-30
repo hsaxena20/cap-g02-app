@@ -62,6 +62,10 @@ export default function InviteDetailPage({ params }: { params: Promise<{ inviteI
     paymentTermsDays: "30",
     gstBasisPoints: "1800",
     notes: "",
+    // Left blank unless this quote deviates from the RFQ's spec card --
+    // see lib/spec-deviations.ts. Blank means "quoting exactly what was asked."
+    quotedGsm: "",
+    quotedQuantity: "",
   });
   const [quoteBusy, setQuoteBusy] = useState(false);
   const [quoteError, setQuoteError] = useState<string | null>(null);
@@ -96,6 +100,8 @@ export default function InviteDetailPage({ params }: { params: Promise<{ inviteI
         paymentTermsDays: Number(form.paymentTermsDays),
         gstBasisPoints: Number(form.gstBasisPoints),
         notes: form.notes || undefined,
+        quotedGsm: form.quotedGsm === "" ? undefined : Number(form.quotedGsm),
+        quotedQuantity: form.quotedQuantity === "" ? undefined : Number(form.quotedQuantity),
       });
       await load();
     } catch (err) {
@@ -235,6 +241,30 @@ export default function InviteDetailPage({ params }: { params: Promise<{ inviteI
                 step="0.01"
                 value={form.gstBasisPoints ? (Number(form.gstBasisPoints) / 100).toString() : ""}
                 onChange={(e) => setForm((f) => ({ ...f, gstBasisPoints: String(Math.round(Number(e.target.value) * 100)) }))}
+                className="rounded-lg border border-zinc-300 px-3 py-2 outline-none focus:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-900"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-zinc-500">GSM supplied (if different)</span>
+              <input
+                data-testid="quote-gsm-input"
+                type="number"
+                min="0"
+                placeholder="Same as requested"
+                value={form.quotedGsm}
+                onChange={(e) => setForm((f) => ({ ...f, quotedGsm: e.target.value }))}
+                className="rounded-lg border border-zinc-300 px-3 py-2 outline-none focus:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-900"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-zinc-500">Quantity you can supply (if different)</span>
+              <input
+                data-testid="quote-quantity-input"
+                type="number"
+                min="0"
+                placeholder="Same as requested"
+                value={form.quotedQuantity}
+                onChange={(e) => setForm((f) => ({ ...f, quotedQuantity: e.target.value }))}
                 className="rounded-lg border border-zinc-300 px-3 py-2 outline-none focus:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-900"
               />
             </label>

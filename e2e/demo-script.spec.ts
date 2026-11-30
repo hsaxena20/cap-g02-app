@@ -413,6 +413,75 @@ test("landed-cost ranking inverts a higher nominal rate against 30-day terms", a
 });
 
 /**
+ * BRD demo script, step 9/FR-B8 second half ("Any quote deviating from the
+ * spec card is flagged against the field that differs"). Uses its own raw
+ * text that states a GSM -- RAW_TEXT above leaves GSM unstated, which the
+ * heuristic NormaliseAgent then leaves assumed/null, and
+ * computeSpecDeviations (lib/spec-deviations.ts) only ever flags a field
+ * the buyer actually stated a value for, so an unstated GSM could never
+ * show a deviation.
+ */
+const RAW_TEXT_WITH_GSM =
+  "Need 500 kg of 80 gsm HDPE bags, rate band roughly ₹100–120 per kg, delivered to Indore within ten days.";
+
+test("supplier quoting a different GSM is flagged on the comparison board", async ({
+  page: buyer,
+  browser,
+}) => {
+  await loginAs(buyer, BUYER_PHONE);
+  await buyer.getByTestId("new-rfq-button").click();
+  await buyer.waitForURL(/\/buyer\/rfqs\/[^/]+$/);
+  const rfqId = buyer.url().split("/").pop()!;
+
+  await buyer.getByTestId("raw-text-input").fill(RAW_TEXT_WITH_GSM);
+  await buyer.getByTestId("draft-rfq-button").click();
+
+  const matchResponsePromise = buyer.waitForResponse(
+    (r) => r.url().includes(`/api/rfqs/${rfqId}/match`) && r.request().method() === "POST"
+  );
+  await buyer.getByTestId("find-suppliers-button").click();
+  const matchJson = (await (await matchResponsePromise).json()) as {
+    shortlist: { supplierId: string; businessName: string | null }[];
+  };
+  expect(matchJson.shortlist.length).toBeGreaterThanOrEqual(1);
+  const [supplier] = matchJson.shortlist;
+  for (const s of matchJson.shortlist.slice(1)) {
+    if (!s.businessName) continue;
+    await buyer.locator("label").filter({ hasText: exactBusinessName(s.businessName!) }).locator('input[type="checkbox"]').uncheck();
+  }
+  await buyer.getByTestId("send-invites-button").click();
+  await expect(buyer.getByText("Comparison board")).toBeVisible();
+
+  const phone = await phoneForSupplierBusinessName(supplier.businessName!);
+  const supplierPage = await openSupplierContext(browser, phone);
+  await supplierPage.goto("/supplier");
+  await supplierPage.locator('a[href^="/supplier/invites/"]').first().click();
+  await supplierPage.getByTestId("quote-rate-input").fill("110");
+  // States 72 gsm against the buyer's stated 80 gsm -- a genuine deviation,
+  // not a gap (the buyer did state a value; the supplier is stating a
+  // different one on purpose).
+  await supplierPage.getByTestId("quote-gsm-input").fill("72");
+  await supplierPage.getByTestId("submit-quote-button").click();
+  await expect(supplierPage.getByText("Your latest quote")).toBeVisible();
+
+  const comparisonResponsePromise = buyer.waitForResponse(
+    (r) => r.url().includes(`/api/rfqs/${rfqId}/comparison`) && r.request().method() === "GET"
+  );
+  await buyer.reload();
+  const comparison = (await (await comparisonResponsePromise).json()) as {
+    id: string;
+    supplier: { businessName: string };
+    specDeviations: ("gsm" | "quantity")[];
+  }[];
+
+  const row = comparison.find((r) => r.supplier.businessName === supplier.businessName)!;
+  expect(row.specDeviations).toEqual(["gsm"]);
+
+  await expect(buyer.getByTestId(`spec-deviation-flag-${row.id}`)).toBeVisible();
+  await expect(buyer.getByTestId(`spec-deviation-flag-${row.id}`)).toContainText("GSM differs from request");
+});
+
+/**
  * BRD demo script, step 17 (FR-B14): "Reorder from history. 'Same again'
  * creates a new RFQ pre-filled with the same spec card, and offers either
  * the same supplier or a fresh shortlist." Covers both modes from one
