@@ -236,8 +236,15 @@ async function seedHistoricalOrder(
     data: {
       buyerId,
       status: "CLOSED",
+      // specCard shape must match NormalisedSpecCard (src/lib/agents/spec-card.ts):
+      // productType is a bare string there, NOT wrapped in { value, assumed }
+      // like every other field -- this historical generator used to get
+      // that wrong, which crashed the buyer dashboard's productType(rfq)
+      // the first time it ever rendered against real seeded history in a
+      // browser (`r.replaceAll is not a function`, caught by the
+      // Playwright demo-script test).
       specCard: {
-        productType: { value: productType, assumed: false },
+        productType,
         quantity: { value: qty, uom: "KG", assumed: false },
       },
       createdAt: invitedAt,

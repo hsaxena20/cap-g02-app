@@ -123,7 +123,15 @@ export default function InviteDetailPage({ params }: { params: Promise<{ inviteI
   if (!invite) return <Spinner />;
 
   const spec = invite.rfq.specCard;
-  const canRespond = invite.status === "INVITED" || invite.status === "VIEWED";
+  // QUOTED is included deliberately: the BRD's demo script has a supplier
+  // revise their quote after the buyer counters (quote/route.ts already
+  // supersedes any prior ACTIVE quote on resubmission -- see its own
+  // comment -- so the backend has always supported this; the form was
+  // just hidden the moment a supplier had quoted once, with no way back).
+  // A terminal state (DECLINED, ACCEPTED, CLOSED_NOT_SELECTED, NO_RESPONSE)
+  // still hides it -- there's nothing left to revise once the invite is
+  // closed out.
+  const canRespond = invite.status === "INVITED" || invite.status === "VIEWED" || invite.status === "QUOTED";
   const latestQuote = invite.quotes[0];
 
   return (
@@ -158,7 +166,7 @@ export default function InviteDetailPage({ params }: { params: Promise<{ inviteI
 
       {canRespond && (
         <Card>
-          <h2 className="mb-3 text-sm font-semibold">Respond</h2>
+          <h2 className="mb-3 text-sm font-semibold">{latestQuote ? "Revise your quote" : "Respond"}</h2>
           <form onSubmit={submitQuote} className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
             <label className="flex flex-col gap-1">
               <span className="text-zinc-500">Rate (₹) per {form.rateUom}</span>
@@ -244,7 +252,7 @@ export default function InviteDetailPage({ params }: { params: Promise<{ inviteI
             )}
             <div className="col-span-2 sm:col-span-3">
               <Button type="submit" disabled={quoteBusy} data-testid="submit-quote-button">
-                {quoteBusy ? "Sending quote…" : "Send quote"}
+                {quoteBusy ? "Sending…" : latestQuote ? "Send revised quote" : "Send quote"}
               </Button>
             </div>
           </form>
