@@ -171,3 +171,29 @@ of two large conversational ones. That's a real build task, not a config
 change, and it's not started. Until it is, `InProcessAgentAdapter` is the
 only path that can honour the BRD's invariants (seeded catalogue,
 JSON-schema validation, no model-decided price or supplier selection).
+
+## Update: AgentAdapter built (src/lib/adapters/agent/)
+
+Both runtimes from the BRD's table now exist as code, selected by
+`AGENT_RUNTIME` (default `inprocess`):
+
+- **`InProcessAgentAdapter`** calls `LlmAdapter` directly through a
+  registry of per-agent handlers (`AgentRegistry`), and writes one
+  `AgentRun` row per call. The registry starts empty — each handler
+  (`RequirementAgent`, `MatchAgent`, `NormaliseAgent`, `NegotiationAgent`,
+  `QuoteComposerAgent`, `AutonomyAgent`) is registered as that agent is
+  built. Calling an unregistered name fails loudly rather than returning
+  nothing, so "not built yet" is never mistaken for "ran, no output."
+- **`N8nAgentAdapter`** implements the same interface but, given the
+  findings above, cannot honestly fulfil it for any of the six agents —
+  so every call throws a clear error citing this document, rather than
+  faking a result. It makes `AGENT_RUNTIME=n8n` a selectable, non-crashing
+  configuration for demoing the existing bots alongside the app; it is
+  not a path the app can depend on for real agent calls.
+
+A `User.telegramChatId` field now exists on the schema, for a
+not-yet-built follow-on: the one thing that genuinely IS possible with
+the existing bots is a one-way push into a user's existing chat via the
+Telegram Bot API (same mechanism the bots already use to reply). That is
+a notification channel, not an agent call — it belongs on
+`NotificationAdapter`, not `AgentAdapter`, and isn't wired up yet.

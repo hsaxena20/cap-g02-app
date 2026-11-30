@@ -145,6 +145,12 @@ model User {
   name      String
   phone     String   @unique
   email     String?
+  // Set only for a user who also talks to the existing Telegram bots.
+  // N8nAgentAdapter uses this to push one-way notifications into that
+  // conversation via the Telegram Bot API -- see docs/n8n-contract.md for
+  // why that is the limit of what this field enables (it does not let the
+  // app invoke the bot's own agent logic, only message a chat it is in).
+  telegramChatId String?
   createdAt DateTime @default(now())
 
   buyerProfile    BuyerProfile?
