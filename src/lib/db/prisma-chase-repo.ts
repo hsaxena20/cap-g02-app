@@ -1,5 +1,6 @@
 import type { ChaseRepo, PendingInvite } from "@/lib/services/chase/types";
 import { prisma } from "./client";
+import { notify } from "@/lib/services/notification/notify";
 
 /**
  * The real, Postgres-backed implementation of ChaseRepo. "Pending" means
@@ -41,6 +42,20 @@ export const prismaChaseRepo: ChaseRepo = {
     await prisma.rfqInvite.update({
       where: { id: rfqInviteId },
       data: { status: "NO_RESPONSE", respondedAt: new Date() },
+    });
+  },
+
+  async notifyChase(rfqInviteId) {
+    const invite = await prisma.rfqInvite.findUnique({
+      where: { id: rfqInviteId },
+      select: { rfqId: true, supplierId: true },
+    });
+    if (!invite) return; // invite was deleted between decide() and here -- nothing to notify about
+    await notify({
+      recipientUserId: invite.supplierId,
+      templateKey: "rfq.chase",
+      payload: { rfqId: invite.rfqId },
+      deepLink: `/supplier/invites/${rfqInviteId}`,
     });
   },
 };

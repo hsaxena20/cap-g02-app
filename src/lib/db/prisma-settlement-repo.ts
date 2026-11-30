@@ -1,5 +1,6 @@
 import type { HoldRecord, SettlementRepo } from "@/lib/services/settlement/types";
 import { prisma } from "./client";
+import { notify } from "@/lib/services/notification/notify";
 
 function toHoldRecord(row: {
   id: string;
@@ -66,5 +67,17 @@ export const prismaSettlementRepo: SettlementRepo = {
         body,
       },
     });
+  },
+
+  async notify({ orderId, to, templateKey, payload, deepLink }) {
+    const order = await prisma.order.findUnique({
+      where: { id: orderId },
+      select: { buyerId: true, supplierId: true },
+    });
+    if (!order) {
+      throw new Error(`prismaSettlementRepo: no order ${orderId} to notify about`);
+    }
+    const recipientUserId = to === "BUYER" ? order.buyerId : order.supplierId;
+    await notify({ recipientUserId, templateKey, payload, deepLink });
   },
 };

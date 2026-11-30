@@ -8,6 +8,7 @@ import { prisma } from "@/lib/db/client";
 import { settlementService } from "@/lib/system";
 import type { NormalisedSpecCard } from "@/lib/agents/spec-card";
 import { computeLandedCostPaise, classifyAgainstAcceptedBand } from "@/lib/landed-cost";
+import { notify } from "@/lib/services/notification/notify";
 
 /**
  * POST /api/rfqs/[rfqId]/orders -- body { quoteId }. The buyer's own
@@ -88,17 +89,23 @@ export async function POST(
       select: {
         id: true,
         threadId: true,
+        supplierId: true,
         quotes: { where: { status: "ACTIVE" }, orderBy: { createdAt: "desc" }, take: 1 },
       },
     });
     const acceptedLandedCostPaise = qty > 0 ? computeLandedCostPaise(quote, qty) : null;
+    // Collected here and dispatched after the transaction commits -- see
+    // the notify() calls below. Carries only what quote.not_selected is
+    // allowed to say (band, never a price or winner identity).
+    const losersToNotify: { supplierId: string; band: string | null }[] = [];
     for (const other of others) {
       await tx.rfqInvite.update({ where: { id: other.id }, data: { status: "CLOSED_NOT_SELECTED" } });
       const losingQuote = other.quotes[0];
       let body = "This RFQ has been awarded to another supplier. Thank you for your quote.";
+      let band: string | null = null;
       if (losingQuote && acceptedLandedCostPaise !== null) {
         const losingLandedCostPaise = computeLandedCostPaise(losingQuote, qty);
-        const band = classifyAgainstAcceptedBand(losingLandedCostPaise, acceptedLandedCostPaise);
+        band = classifyAgainstAcceptedBand(losingLandedCostPaise, acceptedLandedCostPaise);
         body += ` Your rate was ${band} the accepted band.`;
       }
       await tx.message.create({
@@ -110,11 +117,31 @@ export async function POST(
           body,
         },
       });
+      losersToNotify.push({ supplierId: other.supplierId, band });
     }
 
-    return created;
+    return { created, losersToNotify };
   });
 
-  const hold = await settlementService.createHold(order.id, amountPaise);
-  return NextResponse.json({ order, hold }, { status: 201 });
+  const hold = await settlementService.createHold(order.created.id, amountPaise);
+
+  // order.placed -- BRD Notification outbox table, supplier-facing (the winner).
+  await notify({
+    recipientUserId: order.created.supplierId,
+    templateKey: "order.placed",
+    payload: { orderId: order.created.id, rfqId },
+    deepLink: `/orders/${order.created.id}`,
+  });
+  // quote.not_selected -- BRD: "Carries INSIDE or ABOVE only." Every closed
+  // invite gets this; the band is present only for those who quoted.
+  for (const loser of order.losersToNotify) {
+    await notify({
+      recipientUserId: loser.supplierId,
+      templateKey: "quote.not_selected",
+      payload: { rfqId, band: loser.band },
+      deepLink: `/supplier`,
+    });
+  }
+
+  return NextResponse.json({ order: order.created, hold }, { status: 201 });
 }

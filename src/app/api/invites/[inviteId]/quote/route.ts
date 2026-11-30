@@ -5,6 +5,7 @@ import { getCurrentActor } from "@/lib/api/current-actor";
 import { accessDenied, badRequest, unauthenticated } from "@/lib/api/respond";
 import { prisma } from "@/lib/db/client";
 import { agentAdapter } from "@/lib/system";
+import { notify } from "@/lib/services/notification/notify";
 import type {
   QuoteComposerAgentInput,
   QuoteComposerAgentOutput,
@@ -79,7 +80,10 @@ export async function POST(
     return badRequest("quotedQuantity must be a number");
   }
 
-  const invite = await prisma.rfqInvite.findUnique({ where: { id: inviteId } });
+  const invite = await prisma.rfqInvite.findUnique({
+    where: { id: inviteId },
+    include: { rfq: { select: { buyerId: true } } },
+  });
   if (!invite) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
 
   const input: QuoteComposerAgentInput = {
@@ -153,6 +157,14 @@ export async function POST(
       data: { status: "QUOTED", respondedAt: now },
     });
     return { quote, message };
+  });
+
+  // quote.received -- BRD Notification outbox table, buyer-facing.
+  await notify({
+    recipientUserId: invite.rfq.buyerId,
+    templateKey: "quote.received",
+    payload: { rfqId: invite.rfqId, rfqInviteId: inviteId, quoteId: result.quote.id },
+    deepLink: `/buyer/rfqs/${invite.rfqId}`,
   });
 
   return NextResponse.json(result, { status: 201 });

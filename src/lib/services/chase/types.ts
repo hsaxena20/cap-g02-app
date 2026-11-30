@@ -24,6 +24,14 @@ export interface ChaseRepo {
   getPendingInvites(now: Date): Promise<PendingInvite[]>;
   recordChase(rfqInviteId: string, at: Date): Promise<void>;
   markNoResponse(rfqInviteId: string): Promise<void>;
+  /**
+   * rfq.chase -- BRD Notification outbox table, supplier-facing reminder
+   * that an invite is still awaiting a response. The BRD names two stages
+   * (chase_4h, chase_8h); this build chases once, at the single window
+   * decide() above checks, so there is one templateKey, not two -- the
+   * same already-documented departure as this agent's timing itself.
+   */
+  notifyChase(rfqInviteId: string): Promise<void>;
 }
 
 export interface ChaseAgent {

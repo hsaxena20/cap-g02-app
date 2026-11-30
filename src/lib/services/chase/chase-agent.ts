@@ -57,6 +57,7 @@ export function createChaseAgent(options: {
 
         if (action.type === "CHASE") {
           await repo.recordChase(action.rfqInviteId, now);
+          await repo.notifyChase(action.rfqInviteId);
         } else {
           await repo.markNoResponse(action.rfqInviteId);
         }

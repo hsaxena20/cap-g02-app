@@ -37,6 +37,20 @@ export interface SettlementRepo {
    * so this service never needs to know that chain.
    */
   appendSystemMessage(orderId: string, body: string): Promise<void>;
+  /**
+   * Writes a Notification outbox row for the order's buyer or supplier and
+   * dispatches it, per the BRD's Notification outbox table (hold.funded,
+   * hold.released, dispute.raised are all supplier-facing there). The repo
+   * resolves orderId -> both party userIds itself, same pattern as
+   * appendSystemMessage's threadId resolution.
+   */
+  notify(input: {
+    orderId: string;
+    to: "BUYER" | "SUPPLIER";
+    templateKey: string;
+    payload: unknown;
+    deepLink: string;
+  }): Promise<void>;
 }
 
 export interface SettlementService {

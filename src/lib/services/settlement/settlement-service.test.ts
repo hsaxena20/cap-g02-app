@@ -6,6 +6,7 @@ import type { HoldRecord, SettlementRepo } from "./types";
 function fakeRepo() {
   const holds = new Map<string, HoldRecord>();
   const systemMessages: { orderId: string; body: string }[] = [];
+  const notifications: { orderId: string; to: "BUYER" | "SUPPLIER"; templateKey: string }[] = [];
   let nextId = 1;
 
   const repo: SettlementRepo = {
@@ -36,9 +37,12 @@ function fakeRepo() {
     async appendSystemMessage(orderId, body) {
       systemMessages.push({ orderId, body });
     },
+    async notify({ orderId, to, templateKey }) {
+      notifications.push({ orderId, to, templateKey });
+    },
   };
 
-  return { repo, holds, systemMessages };
+  return { repo, holds, systemMessages, notifications };
 }
 
 describe("SettlementService", () => {
@@ -64,6 +68,13 @@ describe("SettlementService", () => {
     expect(released.deliveryConfirmedAt).not.toBeNull();
     expect(released.releasedAt).not.toBeNull();
     expect(ctx.systemMessages.map((m) => m.body).join(" | ")).toMatch(/released/i);
+    // hold.funded fires on fund(), hold.released fires on the release this
+    // confirmDelivery() triggers -- both supplier-facing per the BRD.
+    expect(ctx.notifications.map((n) => n.templateKey)).toEqual([
+      "hold.funded",
+      "hold.released",
+    ]);
+    expect(ctx.notifications.every((n) => n.to === "SUPPLIER")).toBe(true);
   });
 
   it("auto-releases straight from FUNDED, skipping DELIVERY_CONFIRMED, once the clock is due", async () => {
@@ -74,6 +85,10 @@ describe("SettlementService", () => {
     // exactly at the boundary: due (>=), so this call itself releases
     expect(notYet.state).toBe("RELEASED");
     expect(notYet.deliveryConfirmedAt).toBeNull();
+    expect(ctx.notifications.map((n) => n.templateKey)).toEqual([
+      "hold.funded",
+      "hold.released",
+    ]);
   });
 
   it("does not auto-release before the clock is due", async () => {
@@ -96,6 +111,12 @@ describe("SettlementService", () => {
       new Date(funded.autoReleaseAt!.getTime() + 1)
     );
     expect(afterAttempt.state).toBe("DISPUTED");
+    // No hold.released -- the dispute blocked auto-release, so only
+    // hold.funded and dispute.raised fired.
+    expect(ctx.notifications.map((n) => n.templateKey)).toEqual([
+      "hold.funded",
+      "dispute.raised",
+    ]);
   });
 
   it("rejects funding a hold that is not INITIATED", async () => {

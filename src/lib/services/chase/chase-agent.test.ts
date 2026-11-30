@@ -7,6 +7,7 @@ const HOUR = 60 * 60 * 1000;
 function fakeRepo(invites: PendingInvite[]) {
   const chases: { rfqInviteId: string; at: Date }[] = [];
   const noResponse: string[] = [];
+  const chaseNotifications: string[] = [];
   const repo: ChaseRepo = {
     async getPendingInvites() {
       return invites;
@@ -17,8 +18,11 @@ function fakeRepo(invites: PendingInvite[]) {
     async markNoResponse(rfqInviteId) {
       noResponse.push(rfqInviteId);
     },
+    async notifyChase(rfqInviteId) {
+      chaseNotifications.push(rfqInviteId);
+    },
   };
-  return { repo, chases, noResponse };
+  return { repo, chases, noResponse, chaseNotifications };
 }
 
 describe("ChaseAgent", () => {
@@ -40,7 +44,7 @@ describe("ChaseAgent", () => {
 
   it("chases an invite once it has gone unanswered for 8 hours", async () => {
     const now = new Date("2026-01-02T00:00:00Z");
-    const { repo, chases } = fakeRepo([
+    const { repo, chases, chaseNotifications } = fakeRepo([
       {
         rfqInviteId: "inv-1",
         rfqId: "rfq-1",
@@ -52,11 +56,13 @@ describe("ChaseAgent", () => {
     const actions = await agent.run(now);
     expect(actions).toEqual([{ type: "CHASE", rfqInviteId: "inv-1" }]);
     expect(chases).toHaveLength(1);
+    // rfq.chase -- BRD Notification outbox table, supplier-facing.
+    expect(chaseNotifications).toEqual(["inv-1"]);
   });
 
   it("widens (and marks NO_RESPONSE) 8 hours after an unanswered chase", async () => {
     const now = new Date("2026-01-02T00:00:00Z");
-    const { repo, noResponse } = fakeRepo([
+    const { repo, noResponse, chaseNotifications } = fakeRepo([
       {
         rfqInviteId: "inv-1",
         rfqId: "rfq-1",
@@ -70,6 +76,9 @@ describe("ChaseAgent", () => {
       { type: "WIDEN", rfqId: "rfq-1", rfqInviteId: "inv-1" },
     ]);
     expect(noResponse).toEqual(["inv-1"]);
+    // WIDEN doesn't re-send the chase notice -- it was already sent when
+    // this invite was CHASEd earlier.
+    expect(chaseNotifications).toHaveLength(0);
   });
 
   it("does not re-chase an invite that was already chased but isn't due to widen yet", async () => {

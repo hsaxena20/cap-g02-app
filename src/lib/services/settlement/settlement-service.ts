@@ -45,6 +45,14 @@ export function createSettlementService(options: {
       hold.orderId,
       `Hold released: ₹${rupees(hold.amountPaise)} paid out to the supplier (ref ${movement.providerRef}).`
     );
+    // hold.released -- BRD Notification outbox table, supplier-facing.
+    await repo.notify({
+      orderId: hold.orderId,
+      to: "SUPPLIER",
+      templateKey: "hold.released",
+      payload: { amountPaise: hold.amountPaise, providerRef: movement.providerRef },
+      deepLink: `/orders/${hold.orderId}`,
+    });
     return updated;
   }
 
@@ -84,6 +92,14 @@ export function createSettlementService(options: {
         `Hold funded: ₹${rupees(hold.amountPaise)} (ref ${movement.providerRef}). ` +
           `Auto-releases at ${autoReleaseAt.toISOString()} unless delivery is confirmed or a dispute is raised first.`
       );
+      // hold.funded -- BRD: "The highest-value message in the system", supplier-facing.
+      await repo.notify({
+        orderId,
+        to: "SUPPLIER",
+        templateKey: "hold.funded",
+        payload: { amountPaise: hold.amountPaise, providerRef: movement.providerRef },
+        deepLink: `/orders/${orderId}`,
+      });
       return updated;
     },
 
@@ -128,6 +144,14 @@ export function createSettlementService(options: {
       }
       const updated = await repo.updateHold(orderId, { state: "DISPUTED" });
       await repo.appendSystemMessage(orderId, "Hold disputed; funds frozen pending resolution.");
+      // dispute.raised -- BRD Notification outbox table, supplier-facing.
+      await repo.notify({
+        orderId,
+        to: "SUPPLIER",
+        templateKey: "dispute.raised",
+        payload: {},
+        deepLink: `/orders/${orderId}`,
+      });
       return updated;
     },
   };

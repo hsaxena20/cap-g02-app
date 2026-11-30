@@ -4,6 +4,7 @@ import { prismaAccessRepo } from "@/lib/db/prisma-access-repo";
 import { getCurrentActor } from "@/lib/api/current-actor";
 import { accessDenied, badRequest, unauthenticated } from "@/lib/api/respond";
 import { prisma } from "@/lib/db/client";
+import { notify } from "@/lib/services/notification/notify";
 
 /**
  * POST /api/orders/[orderId]/dispatch -- body { invoiceNumber, ewayBillNumber }.
@@ -62,6 +63,14 @@ export async function POST(
       },
     }),
   ]);
+
+  // order.dispatched -- BRD Notification outbox table, buyer-facing.
+  await notify({
+    recipientUserId: order.buyerId,
+    templateKey: "order.dispatched",
+    payload: { orderId, invoiceNumber: body.invoiceNumber, ewayBillNumber: body.ewayBillNumber },
+    deepLink: `/orders/${orderId}`,
+  });
 
   return NextResponse.json(updated);
 }

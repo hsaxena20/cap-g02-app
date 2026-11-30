@@ -4,6 +4,7 @@ import { badRequest } from "@/lib/api/respond";
 import { prisma } from "@/lib/db/client";
 import { chaseAgent, orchestratorService, settlementService } from "@/lib/system";
 import type { NormalisedSpecCard } from "@/lib/agents/spec-card";
+import { notify } from "@/lib/services/notification/notify";
 
 /**
  * POST /api/demo/advance-clock -- body { hours }. Per the BRD: "available
@@ -72,6 +73,18 @@ export async function POST(request: Request) {
       },
     ]);
     widened.push({ rfqId: action.rfqId, supplierId: candidate.userId });
+
+    // rfq.shortlist_widened -- BRD's chase_8h row bundles this as a
+    // buyer-facing side effect ("buyer also told the shortlist widened");
+    // given its own templateKey here since the new supplier's rfq.invited
+    // notification (sent inside OrchestratorService.widen -- the same
+    // fanOut path /invite uses) already covers the supplier side.
+    await notify({
+      recipientUserId: rfq.buyerId,
+      templateKey: "rfq.shortlist_widened",
+      payload: { rfqId: action.rfqId, newSupplierId: candidate.userId },
+      deepLink: `/buyer/rfqs/${action.rfqId}`,
+    });
   }
 
   const fundedHolds = await prisma.hold.findMany({ where: { state: "FUNDED" } });
