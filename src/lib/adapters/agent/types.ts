@@ -16,17 +16,18 @@ import type { LlmAdapter } from "../llm/types";
 
 export type Role = "BUYER" | "SUPPLIER";
 
-// The six BRD agent/service names that are LLM-involving enough to go
-// through this adapter. (ChaseAgent, OrchestratorService, SettlementService
-// and RecordService are deterministic per the BRD and are plain services,
-// not routed through AgentAdapter.)
+// The five BRD agent names that are actually LLM-involving, and so go
+// through this adapter. AutonomyAgent is also named "Agent" by the BRD but
+// is a pure dial lookup with no model call (see
+// src/lib/services/autonomy/) -- it lives beside ChaseAgent,
+// OrchestratorService, SettlementService and RecordService as a plain
+// deterministic service, not routed through AgentAdapter.
 export type AgentName =
   | "RequirementAgent"
   | "MatchAgent"
   | "NormaliseAgent"
   | "NegotiationAgent"
-  | "QuoteComposerAgent"
-  | "AutonomyAgent";
+  | "QuoteComposerAgent";
 
 export interface AgentRunRequest<TInput = unknown> {
   agentName: AgentName;

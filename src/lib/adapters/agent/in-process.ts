@@ -17,9 +17,12 @@ import type {
  * per call -- the same row shape N8nAgentAdapter writes, so a caller can't
  * tell which runtime produced a given row just by reading the table.
  *
- * `registry` starts empty until each BRD agent (RequirementAgent, MatchAgent,
- * NormaliseAgent, NegotiationAgent, QuoteComposerAgent, AutonomyAgent) is
- * built and registers its handler. Requesting an agentName with no
+ * `registry` starts empty until each LLM-backed BRD agent (RequirementAgent,
+ * MatchAgent, NormaliseAgent, NegotiationAgent, QuoteComposerAgent) is built
+ * and registers its handler. (AutonomyAgent is also named "Agent" by the BRD
+ * but is a pure dial lookup with no model call -- see
+ * src/lib/services/autonomy/ -- so it is never registered here.) Requesting
+ * an agentName with no
  * registered handler fails loudly rather than silently returning nothing,
  * so a caller never mistakes "not built yet" for "ran and produced no
  * output."

@@ -11,7 +11,6 @@ describe("createN8nAgentAdapter", () => {
     "NormaliseAgent",
     "NegotiationAgent",
     "QuoteComposerAgent",
-    "AutonomyAgent",
   ];
 
   it.each(agentNames)(

@@ -181,11 +181,14 @@ Both runtimes from the BRD's table now exist as code, selected by
   registry of per-agent handlers (`AgentRegistry`), and writes one
   `AgentRun` row per call. The registry starts empty — each handler
   (`RequirementAgent`, `MatchAgent`, `NormaliseAgent`, `NegotiationAgent`,
-  `QuoteComposerAgent`, `AutonomyAgent`) is registered as that agent is
-  built. Calling an unregistered name fails loudly rather than returning
-  nothing, so "not built yet" is never mistaken for "ran, no output."
+  `QuoteComposerAgent`) is registered as that agent is built. Calling an
+  unregistered name fails loudly rather than returning nothing, so "not
+  built yet" is never mistaken for "ran, no output." (`AutonomyAgent` is
+  also named "Agent" by the BRD but is a pure dial lookup with no model
+  call — it is its own deterministic service, src/lib/services/autonomy/,
+  and never goes through AgentAdapter.)
 - **`N8nAgentAdapter`** implements the same interface but, given the
-  findings above, cannot honestly fulfil it for any of the six agents —
+  findings above, cannot honestly fulfil it for any of the five agents —
   so every call throws a clear error citing this document, rather than
   faking a result. It makes `AGENT_RUNTIME=n8n` a selectable, non-crashing
   configuration for demoing the existing bots alongside the app; it is

@@ -363,7 +363,7 @@ model Notification {
 
 model AgentRun {
   id           String    @id @default(uuid())
-  agentName    String // RequirementAgent | MatchAgent | NormaliseAgent | NegotiationAgent | QuoteComposerAgent | AutonomyAgent | ChaseAgent | OrchestratorService | SettlementService | RecordService
+  agentName    String // RequirementAgent | MatchAgent | NormaliseAgent | NegotiationAgent | QuoteComposerAgent (LLM, via AgentAdapter) | AutonomyAgent | ChaseAgent | OrchestratorService | SettlementService | RecordService (deterministic)
   rfqId        String?
   rfq          Rfq?      @relation(fields: [rfqId], references: [id])
   actorUserId  String
