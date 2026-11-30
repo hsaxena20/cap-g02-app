@@ -57,5 +57,19 @@ export async function POST(
     input: { specCard, candidates },
   });
 
-  return NextResponse.json(run.output);
+  // MatchAgentOutput itself only ever carries supplierId + rankReason (the
+  // agent is never shown anything it could use to invent a display name --
+  // see MatchCandidate). The route is free to decorate the response with
+  // the candidate details the buyer needs to actually read a shortlist,
+  // since that's display-only enrichment, not a change to what the agent
+  // decided or was allowed to see.
+  const candidatesById = new Map(candidates.map((c) => [c.supplierId, c]));
+  const shortlist = run.output.shortlist.map((item) => ({
+    ...item,
+    businessName: candidatesById.get(item.supplierId)?.businessName ?? null,
+    city: candidatesById.get(item.supplierId)?.city ?? null,
+    minOrderQty: candidatesById.get(item.supplierId)?.minOrderQty ?? null,
+  }));
+
+  return NextResponse.json({ shortlist });
 }
