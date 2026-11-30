@@ -1,0 +1,76 @@
+import { randomUUID } from "node:crypto";
+import { NextResponse } from "next/server";
+import { canAccess } from "@/lib/auth/can-access";
+import { prismaAccessRepo } from "@/lib/db/prisma-access-repo";
+import { getCurrentActor } from "@/lib/api/current-actor";
+import { accessDenied, badRequest, unauthenticated } from "@/lib/api/respond";
+import { prisma } from "@/lib/db/client";
+import { settlementService } from "@/lib/system";
+import type { NormalisedSpecCard } from "@/lib/agents/spec-card";
+
+/**
+ * POST /api/rfqs/[rfqId]/orders -- body { quoteId }. The buyer's own
+ * acceptance of one supplier's quote. This is the moment "no agent ever
+ * selects a supplier on the buyer's behalf" matters most: this route only
+ * ever runs from a human POSTing a specific quoteId they chose, never from
+ * anything NegotiationAgent or MatchAgent produced on its own.
+ *
+ * Creates the Order and hands off to SettlementService.createHold --
+ * nothing here touches Hold directly.
+ */
+export async function POST(
+  request: Request,
+  { params }: { params: Promise<{ rfqId: string }> }
+) {
+  const actor = await getCurrentActor();
+  if (!actor || actor.kind !== "USER") return unauthenticated();
+  if (actor.role !== "BUYER") {
+    return NextResponse.json({ error: "FORBIDDEN" }, { status: 403 });
+  }
+  const { rfqId } = await params;
+
+  const access = await canAccess(actor, { type: "RFQ", rfqId }, "WRITE", prismaAccessRepo);
+  if (!access.allowed) return accessDenied(access);
+
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body.quoteId !== "string") {
+    return badRequest("quoteId is required");
+  }
+
+  const quote = await prisma.quote.findUnique({
+    where: { id: body.quoteId },
+    include: { rfqInvite: true },
+  });
+  if (!quote || quote.rfqInvite.rfqId !== rfqId) {
+    return NextResponse.json({ error: "NOT_FOUND" }, { status: 404 });
+  }
+  if (quote.status !== "ACTIVE") {
+    return badRequest(`quote ${quote.id} is not ACTIVE (status: ${quote.status})`);
+  }
+
+  const rfq = await prisma.rfq.findUniqueOrThrow({ where: { id: rfqId } });
+  const specCard = rfq.specCard as unknown as NormalisedSpecCard;
+  const qty = specCard?.quantity?.value ?? 0;
+  const amountPaise = qty * quote.ratePaise + quote.freightAmountPaise;
+
+  const order = await prisma.$transaction(async (tx) => {
+    const created = await tx.order.create({
+      data: {
+        rfqId,
+        quoteId: quote.id,
+        buyerId: actor.userId,
+        supplierId: quote.rfqInvite.supplierId,
+        poNumber: `PO-${randomUUID().slice(0, 8).toUpperCase()}`,
+        amountPaise,
+        status: "CREATED",
+      },
+    });
+    await tx.quote.update({ where: { id: quote.id }, data: { status: "ACCEPTED" } });
+    await tx.rfqInvite.update({ where: { id: quote.rfqInviteId }, data: { status: "ACCEPTED" } });
+    await tx.rfq.update({ where: { id: rfqId }, data: { status: "ORDERED" } });
+    return created;
+  });
+
+  const hold = await settlementService.createHold(order.id, amountPaise);
+  return NextResponse.json({ order, hold }, { status: 201 });
+}
