@@ -1,0 +1,1002 @@
+[
+  {
+    "id": "eval-01",
+    "rawText": "Looking for a regular supplier of LDPE liners -- 10197 pieces per month, based preferred, 30 days credit.",
+    "expected": {
+      "productType": "LDPE_LINER",
+      "quantity": {
+        "value": 10197,
+        "uom": "PIECES",
+        "assumed": false
+      },
+      "gsm": {
+        "value": null,
+        "assumed": true
+      },
+      "city": {
+        "value": null,
+        "assumed": true
+      }
+    }
+  },
+  {
+    "id": "eval-02",
+    "rawText": "HDPE woven bags ka sample bhejo pehle, Kanpur se agar ho to, phir bulk order karenge",
+    "expected": {
+      "productType": "WOVEN_HDPE_BAG",
+      "quantity": {
+        "value": 8253,
+        "uom": "PIECES",
+        "assumed": false
+      },
+      "gsm": {
+        "value": 80,
+        "assumed": false
+      },
+      "city": {
+        "value": "Kanpur",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-03",
+    "rawText": "Bhai mujhe 2179 kg BOPP laminated bags chahiye, Bhopal delivery, jaldi bhejo rate",
+    "expected": {
+      "productType": "BOPP_BAG",
+      "quantity": {
+        "value": 2179,
+        "uom": "KG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": 91,
+        "assumed": false
+      },
+      "city": {
+        "value": "Bhopal",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-04",
+    "rawText": "Bhai mujhe 14690 bag LDPE liners chahiye, Rajkot delivery, jaldi bhejo rate",
+    "expected": {
+      "productType": "LDPE_LINER",
+      "quantity": {
+        "value": 14690,
+        "uom": "BAG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": null,
+        "assumed": true
+      },
+      "city": {
+        "value": "Rajkot",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-05",
+    "rawText": "Urgent requirement: 3592 bag PP woven bags, need within a week, standard grade is fine",
+    "expected": {
+      "productType": "WOVEN_PP_BAG",
+      "quantity": {
+        "value": 3592,
+        "uom": "BAG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": 122,
+        "assumed": false
+      },
+      "city": {
+        "value": "Kanpur",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-06",
+    "rawText": "Need 3384 kg of BOPP laminated bags, 56 GSM, delivered to Indore. Please quote ex-works and freight separately.",
+    "expected": {
+      "productType": "BOPP_BAG",
+      "quantity": {
+        "value": 3384,
+        "uom": "KG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": 56,
+        "assumed": false
+      },
+      "city": {
+        "value": "Indore",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-07",
+    "rawText": "Looking for a regular supplier of PP woven bags -- 4914 bag per month, Nagpur based preferred, 30 days credit.",
+    "expected": {
+      "productType": "WOVEN_PP_BAG",
+      "quantity": {
+        "value": 4914,
+        "uom": "BAG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": null,
+        "assumed": true
+      },
+      "city": {
+        "value": "Nagpur",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-08",
+    "rawText": "Looking for a regular supplier of BOPP laminated bags -- 13752 pieces per month, based preferred, 30 days credit.",
+    "expected": {
+      "productType": "BOPP_BAG",
+      "quantity": {
+        "value": 13752,
+        "uom": "PIECES",
+        "assumed": false
+      },
+      "gsm": {
+        "value": 81,
+        "assumed": false
+      },
+      "city": {
+        "value": null,
+        "assumed": true
+      }
+    }
+  },
+  {
+    "id": "eval-09",
+    "rawText": "PP woven bags ka sample bhejo pehle, Hyderabad se agar ho to, phir bulk order karenge",
+    "expected": {
+      "productType": "WOVEN_PP_BAG",
+      "quantity": {
+        "value": 4409,
+        "uom": "KG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": 103,
+        "assumed": false
+      },
+      "city": {
+        "value": "Hyderabad",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-10",
+    "rawText": "Urgent requirement: 886 kg HDPE woven bags, need within a week, standard grade is fine",
+    "expected": {
+      "productType": "WOVEN_HDPE_BAG",
+      "quantity": {
+        "value": 886,
+        "uom": "KG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": null,
+        "assumed": true
+      },
+      "city": {
+        "value": "Kanpur",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-11",
+    "rawText": "LDPE liners ka sample bhejo pehle, Hyderabad se agar ho to, phir bulk order karenge",
+    "expected": {
+      "productType": "LDPE_LINER",
+      "quantity": {
+        "value": 11752,
+        "uom": "PIECES",
+        "assumed": false
+      },
+      "gsm": {
+        "value": 59,
+        "assumed": false
+      },
+      "city": {
+        "value": "Hyderabad",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-12",
+    "rawText": "Urgent requirement: 15003 bag BOPP laminated bags, need within a week, standard grade is fine",
+    "expected": {
+      "productType": "BOPP_BAG",
+      "quantity": {
+        "value": 15003,
+        "uom": "BAG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": 77,
+        "assumed": false
+      },
+      "city": {
+        "value": "Bhopal",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-13",
+    "rawText": "Bhai mujhe 8673 bag LDPE liners chahiye, Surat delivery, jaldi bhejo rate",
+    "expected": {
+      "productType": "LDPE_LINER",
+      "quantity": {
+        "value": 8673,
+        "uom": "BAG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": null,
+        "assumed": true
+      },
+      "city": {
+        "value": "Surat",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-14",
+    "rawText": "Need 10885 bag of BOPP laminated bags, 84 GSM, delivered to Ludhiana. Please quote ex-works and freight separately.",
+    "expected": {
+      "productType": "BOPP_BAG",
+      "quantity": {
+        "value": 10885,
+        "uom": "BAG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": 84,
+        "assumed": false
+      },
+      "city": {
+        "value": "Ludhiana",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-15",
+    "rawText": "Bhai mujhe 3473 kg LDPE liners chahiye, jaldi bhejo rate",
+    "expected": {
+      "productType": "LDPE_LINER",
+      "quantity": {
+        "value": 3473,
+        "uom": "KG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": 76,
+        "assumed": false
+      },
+      "city": {
+        "value": null,
+        "assumed": true
+      }
+    }
+  },
+  {
+    "id": "eval-16",
+    "rawText": "Looking for a regular supplier of BOPP laminated bags -- 15832 bag per month, Ludhiana based preferred, 30 days credit.",
+    "expected": {
+      "productType": "BOPP_BAG",
+      "quantity": {
+        "value": 15832,
+        "uom": "BAG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": null,
+        "assumed": true
+      },
+      "city": {
+        "value": "Ludhiana",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-17",
+    "rawText": "HDPE woven bags ka sample bhejo pehle, Hyderabad se agar ho to, phir bulk order karenge",
+    "expected": {
+      "productType": "WOVEN_HDPE_BAG",
+      "quantity": {
+        "value": 7821,
+        "uom": "PIECES",
+        "assumed": false
+      },
+      "gsm": {
+        "value": 115,
+        "assumed": false
+      },
+      "city": {
+        "value": "Hyderabad",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-18",
+    "rawText": "Need 9878 bag of HDPE woven bags, 85 GSM, delivered to Coimbatore. Please quote ex-works and freight separately.",
+    "expected": {
+      "productType": "WOVEN_HDPE_BAG",
+      "quantity": {
+        "value": 9878,
+        "uom": "BAG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": 85,
+        "assumed": false
+      },
+      "city": {
+        "value": "Coimbatore",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-19",
+    "rawText": "Urgent requirement: 8041 pieces LDPE liners, need within a week, standard grade is fine",
+    "expected": {
+      "productType": "LDPE_LINER",
+      "quantity": {
+        "value": 8041,
+        "uom": "PIECES",
+        "assumed": false
+      },
+      "gsm": {
+        "value": null,
+        "assumed": true
+      },
+      "city": {
+        "value": "Hyderabad",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-20",
+    "rawText": "Looking for a regular supplier of BOPP laminated bags -- 4727 kg per month, Bhopal based preferred, 30 days credit.",
+    "expected": {
+      "productType": "BOPP_BAG",
+      "quantity": {
+        "value": 4727,
+        "uom": "KG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": 80,
+        "assumed": false
+      },
+      "city": {
+        "value": "Bhopal",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-21",
+    "rawText": "PP woven bags ka sample bhejo pehle, Bhopal se agar ho to, phir bulk order karenge",
+    "expected": {
+      "productType": "WOVEN_PP_BAG",
+      "quantity": {
+        "value": 4088,
+        "uom": "KG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": 98,
+        "assumed": false
+      },
+      "city": {
+        "value": "Bhopal",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-22",
+    "rawText": "PP woven bags ka sample bhejo pehle, se agar ho to, phir bulk order karenge",
+    "expected": {
+      "productType": "WOVEN_PP_BAG",
+      "quantity": {
+        "value": 4962,
+        "uom": "BAG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": null,
+        "assumed": true
+      },
+      "city": {
+        "value": null,
+        "assumed": true
+      }
+    }
+  },
+  {
+    "id": "eval-23",
+    "rawText": "Looking for a regular supplier of PP woven bags -- 2852 pieces per month, Surat based preferred, 30 days credit.",
+    "expected": {
+      "productType": "WOVEN_PP_BAG",
+      "quantity": {
+        "value": 2852,
+        "uom": "PIECES",
+        "assumed": false
+      },
+      "gsm": {
+        "value": 139,
+        "assumed": false
+      },
+      "city": {
+        "value": "Surat",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-24",
+    "rawText": "6344 chahiye PP woven bags ka, grade thoda strong wala, price batao",
+    "expected": {
+      "productType": "WOVEN_PP_BAG",
+      "quantity": {
+        "value": 6344,
+        "uom": "BAG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": 137,
+        "assumed": false
+      },
+      "city": {
+        "value": "Ludhiana",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-25",
+    "rawText": "Bhai mujhe 953 kg LDPE liners chahiye, Bhopal delivery, jaldi bhejo rate",
+    "expected": {
+      "productType": "LDPE_LINER",
+      "quantity": {
+        "value": 953,
+        "uom": "KG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": null,
+        "assumed": true
+      },
+      "city": {
+        "value": "Bhopal",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-26",
+    "rawText": "Bhai mujhe 4217 kg BOPP laminated bags chahiye, Coimbatore delivery, jaldi bhejo rate",
+    "expected": {
+      "productType": "BOPP_BAG",
+      "quantity": {
+        "value": 4217,
+        "uom": "KG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": 76,
+        "assumed": false
+      },
+      "city": {
+        "value": "Coimbatore",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-27",
+    "rawText": "Looking for a regular supplier of LDPE liners -- 8110 bag per month, Hyderabad based preferred, 30 days credit.",
+    "expected": {
+      "productType": "LDPE_LINER",
+      "quantity": {
+        "value": 8110,
+        "uom": "BAG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": 46,
+        "assumed": false
+      },
+      "city": {
+        "value": "Hyderabad",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-28",
+    "rawText": "3570 chahiye HDPE woven bags ka, grade thoda strong wala, price batao",
+    "expected": {
+      "productType": "WOVEN_HDPE_BAG",
+      "quantity": {
+        "value": 3570,
+        "uom": "BAG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": null,
+        "assumed": true
+      },
+      "city": {
+        "value": "Ahmedabad",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-29",
+    "rawText": "Bhai mujhe 16451 bag HDPE woven bags chahiye, jaldi bhejo rate",
+    "expected": {
+      "productType": "WOVEN_HDPE_BAG",
+      "quantity": {
+        "value": 16451,
+        "uom": "BAG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": 91,
+        "assumed": false
+      },
+      "city": {
+        "value": null,
+        "assumed": true
+      }
+    }
+  },
+  {
+    "id": "eval-30",
+    "rawText": "Urgent requirement: 3948 pieces HDPE woven bags, need within a week, standard grade is fine",
+    "expected": {
+      "productType": "WOVEN_HDPE_BAG",
+      "quantity": {
+        "value": 3948,
+        "uom": "PIECES",
+        "assumed": false
+      },
+      "gsm": {
+        "value": 98,
+        "assumed": false
+      },
+      "city": {
+        "value": "Indore",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-31",
+    "rawText": "Bhai mujhe 13791 pieces LDPE liners chahiye, Nagpur delivery, jaldi bhejo rate",
+    "expected": {
+      "productType": "LDPE_LINER",
+      "quantity": {
+        "value": 13791,
+        "uom": "PIECES",
+        "assumed": false
+      },
+      "gsm": {
+        "value": null,
+        "assumed": true
+      },
+      "city": {
+        "value": "Nagpur",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-32",
+    "rawText": "Bhai mujhe 18993 bag BOPP laminated bags chahiye, Ahmedabad delivery, jaldi bhejo rate",
+    "expected": {
+      "productType": "BOPP_BAG",
+      "quantity": {
+        "value": 18993,
+        "uom": "BAG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": 72,
+        "assumed": false
+      },
+      "city": {
+        "value": "Ahmedabad",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-33",
+    "rawText": "2075 chahiye PP woven bags ka, grade thoda strong wala, price batao",
+    "expected": {
+      "productType": "WOVEN_PP_BAG",
+      "quantity": {
+        "value": 2075,
+        "uom": "KG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": 76,
+        "assumed": false
+      },
+      "city": {
+        "value": "Rajkot",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-34",
+    "rawText": "Urgent requirement: 6302 pieces BOPP laminated bags, need within a week, standard grade is fine",
+    "expected": {
+      "productType": "BOPP_BAG",
+      "quantity": {
+        "value": 6302,
+        "uom": "PIECES",
+        "assumed": false
+      },
+      "gsm": {
+        "value": null,
+        "assumed": true
+      },
+      "city": {
+        "value": "Ludhiana",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-35",
+    "rawText": "Need 8973 bag of PP woven bags, 136 GSM, delivered to Kanpur. Please quote ex-works and freight separately.",
+    "expected": {
+      "productType": "WOVEN_PP_BAG",
+      "quantity": {
+        "value": 8973,
+        "uom": "BAG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": 136,
+        "assumed": false
+      },
+      "city": {
+        "value": "Kanpur",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-36",
+    "rawText": "Need 1560 kg of HDPE woven bags, 82 GSM, delivered to . Please quote ex-works and freight separately.",
+    "expected": {
+      "productType": "WOVEN_HDPE_BAG",
+      "quantity": {
+        "value": 1560,
+        "uom": "KG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": 82,
+        "assumed": false
+      },
+      "city": {
+        "value": null,
+        "assumed": true
+      }
+    }
+  },
+  {
+    "id": "eval-37",
+    "rawText": "Looking for a regular supplier of PP woven bags -- 4555 kg per month, Bhopal based preferred, 30 days credit.",
+    "expected": {
+      "productType": "WOVEN_PP_BAG",
+      "quantity": {
+        "value": 4555,
+        "uom": "KG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": null,
+        "assumed": true
+      },
+      "city": {
+        "value": "Bhopal",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-38",
+    "rawText": "PP woven bags ka sample bhejo pehle, Ludhiana se agar ho to, phir bulk order karenge",
+    "expected": {
+      "productType": "WOVEN_PP_BAG",
+      "quantity": {
+        "value": 13668,
+        "uom": "PIECES",
+        "assumed": false
+      },
+      "gsm": {
+        "value": 135,
+        "assumed": false
+      },
+      "city": {
+        "value": "Ludhiana",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-39",
+    "rawText": "284 chahiye PP woven bags ka, grade thoda strong wala, price batao",
+    "expected": {
+      "productType": "WOVEN_PP_BAG",
+      "quantity": {
+        "value": 284,
+        "uom": "KG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": 129,
+        "assumed": false
+      },
+      "city": {
+        "value": "Bhopal",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-40",
+    "rawText": "Looking for a regular supplier of HDPE woven bags -- 8712 pieces per month, Nagpur based preferred, 30 days credit.",
+    "expected": {
+      "productType": "WOVEN_HDPE_BAG",
+      "quantity": {
+        "value": 8712,
+        "uom": "PIECES",
+        "assumed": false
+      },
+      "gsm": {
+        "value": null,
+        "assumed": true
+      },
+      "city": {
+        "value": "Nagpur",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-41",
+    "rawText": "491 chahiye PP woven bags ka, grade thoda strong wala, price batao",
+    "expected": {
+      "productType": "WOVEN_PP_BAG",
+      "quantity": {
+        "value": 491,
+        "uom": "KG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": 129,
+        "assumed": false
+      },
+      "city": {
+        "value": "Rajkot",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-42",
+    "rawText": "HDPE woven bags ka sample bhejo pehle, Indore se agar ho to, phir bulk order karenge",
+    "expected": {
+      "productType": "WOVEN_HDPE_BAG",
+      "quantity": {
+        "value": 2910,
+        "uom": "KG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": 88,
+        "assumed": false
+      },
+      "city": {
+        "value": "Indore",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-43",
+    "rawText": "19060 chahiye LDPE liners ka, grade thoda strong wala, price batao",
+    "expected": {
+      "productType": "LDPE_LINER",
+      "quantity": {
+        "value": 19060,
+        "uom": "PIECES",
+        "assumed": false
+      },
+      "gsm": {
+        "value": null,
+        "assumed": true
+      },
+      "city": {
+        "value": null,
+        "assumed": true
+      }
+    }
+  },
+  {
+    "id": "eval-44",
+    "rawText": "3019 chahiye HDPE woven bags ka, grade thoda strong wala, price batao",
+    "expected": {
+      "productType": "WOVEN_HDPE_BAG",
+      "quantity": {
+        "value": 3019,
+        "uom": "KG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": 77,
+        "assumed": false
+      },
+      "city": {
+        "value": "Ahmedabad",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-45",
+    "rawText": "Bhai mujhe 11636 pieces LDPE liners chahiye, Bhopal delivery, jaldi bhejo rate",
+    "expected": {
+      "productType": "LDPE_LINER",
+      "quantity": {
+        "value": 11636,
+        "uom": "PIECES",
+        "assumed": false
+      },
+      "gsm": {
+        "value": 88,
+        "assumed": false
+      },
+      "city": {
+        "value": "Bhopal",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-46",
+    "rawText": "2679 chahiye LDPE liners ka, grade thoda strong wala, price batao",
+    "expected": {
+      "productType": "LDPE_LINER",
+      "quantity": {
+        "value": 2679,
+        "uom": "KG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": null,
+        "assumed": true
+      },
+      "city": {
+        "value": "Hyderabad",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-47",
+    "rawText": "LDPE liners ka sample bhejo pehle, Rajkot se agar ho to, phir bulk order karenge",
+    "expected": {
+      "productType": "LDPE_LINER",
+      "quantity": {
+        "value": 3216,
+        "uom": "KG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": 58,
+        "assumed": false
+      },
+      "city": {
+        "value": "Rajkot",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-48",
+    "rawText": "Need 11696 bag of HDPE woven bags, 105 GSM, delivered to Coimbatore. Please quote ex-works and freight separately.",
+    "expected": {
+      "productType": "WOVEN_HDPE_BAG",
+      "quantity": {
+        "value": 11696,
+        "uom": "BAG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": 105,
+        "assumed": false
+      },
+      "city": {
+        "value": "Coimbatore",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-49",
+    "rawText": "Bhai mujhe 14569 bag PP woven bags chahiye, Coimbatore delivery, jaldi bhejo rate",
+    "expected": {
+      "productType": "WOVEN_PP_BAG",
+      "quantity": {
+        "value": 14569,
+        "uom": "BAG",
+        "assumed": false
+      },
+      "gsm": {
+        "value": null,
+        "assumed": true
+      },
+      "city": {
+        "value": "Coimbatore",
+        "assumed": false
+      }
+    }
+  },
+  {
+    "id": "eval-50",
+    "rawText": "Looking for a regular supplier of HDPE woven bags -- 9703 pieces per month, based preferred, 30 days credit.",
+    "expected": {
+      "productType": "WOVEN_HDPE_BAG",
+      "quantity": {
+        "value": 9703,
+        "uom": "PIECES",
+        "assumed": false
+      },
+      "gsm": {
+        "value": 92,
+        "assumed": false
+      },
+      "city": {
+        "value": null,
+        "assumed": true
+      }
+    }
+  }
+]
