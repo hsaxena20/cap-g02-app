@@ -36,7 +36,10 @@ import { loginAs, phoneForSupplierBusinessName, phoneAndNameForUserId, exactBusi
  *    (FR-S11, via lib/landed-cost.ts's classifyAgainstAcceptedBand) --
  *    A's quote is deliberately priced so the band genuinely comes out
  *    ABOVE, not just a hand-picked label.
- *  - Step 17 (one-tap reorder) is not implemented; not tested.
+ *  - Step 17 (one-tap reorder, FR-B14) is covered in its own test below
+ *    ("buyer reorders from history, both same-supplier and
+ *    fresh-shortlist") rather than inline here, to keep this flow's
+ *    length manageable.
  */
 
 const RAW_TEXT =
@@ -407,4 +410,82 @@ test("landed-cost ranking inverts a higher nominal rate against 30-day terms", a
   // "Lowest landed cost" badge, the lower-rate one does not.
   await expect(buyer.getByTestId(`lowest-landed-cost-badge-${rowHigher.id}`)).toBeVisible();
   await expect(buyer.getByTestId(`lowest-landed-cost-badge-${rowLower.id}`)).not.toBeAttached();
+});
+
+/**
+ * BRD demo script, step 17 (FR-B14): "Reorder from history. 'Same again'
+ * creates a new RFQ pre-filled with the same spec card, and offers either
+ * the same supplier or a fresh shortlist." Covers both modes from one
+ * completed order, against the buyer dashboard's order-history section.
+ */
+test("buyer reorders from history, both same-supplier and fresh-shortlist", async ({
+  page: buyer,
+  browser,
+}) => {
+  await loginAs(buyer, BUYER_PHONE);
+  await buyer.getByTestId("new-rfq-button").click();
+  await buyer.waitForURL(/\/buyer\/rfqs\/[^/]+$/);
+  const originalRfqId = buyer.url().split("/").pop()!;
+
+  await buyer.getByTestId("raw-text-input").fill(RAW_TEXT);
+  await buyer.getByTestId("draft-rfq-button").click();
+
+  const matchResponsePromise = buyer.waitForResponse(
+    (r) => r.url().includes(`/api/rfqs/${originalRfqId}/match`) && r.request().method() === "POST"
+  );
+  await buyer.getByTestId("find-suppliers-button").click();
+  const matchJson = (await (await matchResponsePromise).json()) as {
+    shortlist: { supplierId: string; businessName: string | null }[];
+  };
+  const [supplier] = matchJson.shortlist;
+  for (const s of matchJson.shortlist.slice(1)) {
+    if (!s.businessName) continue;
+    await buyer.locator("label").filter({ hasText: exactBusinessName(s.businessName!) }).locator('input[type="checkbox"]').uncheck();
+  }
+  await buyer.getByTestId("send-invites-button").click();
+
+  const phone = await phoneForSupplierBusinessName(supplier.businessName!);
+  const supplierPage = await openSupplierContext(browser, phone);
+  await quoteOnFirstInvite(supplierPage, "108");
+
+  await buyer.reload();
+  await buyer.locator("button").filter({ hasText: exactBusinessName(supplier.businessName!) }).click();
+  const orderNavigation = buyer.waitForURL(/\/orders\/[^/]+$/);
+  await buyer.getByTestId("accept-quote-button").click();
+  await orderNavigation;
+  const orderId = buyer.url().split("/").pop()!;
+
+  // --- Same-supplier reorder: invites that one supplier immediately ------
+  await buyer.goto("/buyer");
+  await expect(buyer.getByTestId(`reorder-same-supplier-${orderId}`)).toBeVisible();
+  const sameSupplierRfqNavigation = buyer.waitForURL(/\/buyer\/rfqs\/[^/]+$/);
+  await buyer.getByTestId(`reorder-same-supplier-${orderId}`).click();
+  await sameSupplierRfqNavigation;
+  const sameSupplierRfqId = buyer.url().split("/").pop()!;
+  expect(sameSupplierRfqId).not.toBe(originalRfqId);
+
+  // Pre-filled spec card, carried straight over -- no raw text re-entered.
+  await expect(buyer.getByText("WOVEN HDPE BAG").first()).toBeVisible();
+  await expect(buyer.getByText(/500.*KG/)).toBeVisible();
+  // Already invited -- the comparison board shows that one supplier, no
+  // "Find suppliers" step needed.
+  const sameSupplierComparison = await buyer.request
+    .get(`/api/rfqs/${sameSupplierRfqId}/comparison`)
+    .then((r) => r.json() as Promise<{ status: string; supplier: { businessName: string } }[]>);
+  expect(sameSupplierComparison).toHaveLength(1);
+  expect(sameSupplierComparison[0].supplier.businessName).toBe(supplier.businessName);
+  expect(sameSupplierComparison[0].status).toBe("INVITED");
+
+  // --- Fresh-shortlist reorder: lands in DRAFT, ready for the ordinary
+  // find-suppliers flow, not pre-invited to anyone ------------------------
+  await buyer.goto("/buyer");
+  const freshShortlistRfqNavigation = buyer.waitForURL(/\/buyer\/rfqs\/[^/]+$/);
+  await buyer.getByTestId(`reorder-fresh-shortlist-${orderId}`).click();
+  await freshShortlistRfqNavigation;
+  const freshShortlistRfqId = buyer.url().split("/").pop()!;
+  expect(freshShortlistRfqId).not.toBe(originalRfqId);
+  expect(freshShortlistRfqId).not.toBe(sameSupplierRfqId);
+
+  await expect(buyer.getByText("WOVEN HDPE BAG").first()).toBeVisible();
+  await expect(buyer.getByTestId("find-suppliers-button")).toBeVisible();
 });
