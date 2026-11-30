@@ -231,6 +231,12 @@ model RfqInvite {
   invitedAt     DateTime        @default(now())
   viewedAt      DateTime?
   respondedAt   DateTime?
+  // ChaseAgent's own bookkeeping: how many reminder chases have gone out for
+  // this invite, and when the last one fired. Only the last timestamp is
+  // kept (not a full history) since the chase/widen decision only ever
+  // needs "has it been chased yet" and "how long since the last chase."
+  chaseCount    Int             @default(0)
+  lastChasedAt  DateTime?
 
   quotes   Quote[]
   messages Message[]
