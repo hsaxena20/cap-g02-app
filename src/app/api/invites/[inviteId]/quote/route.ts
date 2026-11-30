@@ -94,6 +94,14 @@ export async function POST(
 
   const now = new Date();
   const result = await prisma.$transaction(async (tx) => {
+    // A revised quote (e.g. after a buyer counter-offer) supersedes the
+    // previous one rather than coexisting with it as a second ACTIVE row --
+    // the comparison board and /orders both assume at most one ACTIVE quote
+    // per invite.
+    await tx.quote.updateMany({
+      where: { rfqInviteId: inviteId, status: "ACTIVE" },
+      data: { status: "SUPERSEDED" },
+    });
     const quote = await tx.quote.create({
       data: {
         rfqInviteId: inviteId,

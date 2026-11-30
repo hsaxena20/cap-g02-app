@@ -68,6 +68,31 @@ export async function POST(
     await tx.quote.update({ where: { id: quote.id }, data: { status: "ACCEPTED" } });
     await tx.rfqInvite.update({ where: { id: quote.rfqInviteId }, data: { status: "ACCEPTED" } });
     await tx.rfq.update({ where: { id: rfqId }, data: { status: "ORDERED" } });
+
+    // The BRD's own demo script: "PO is generated and the remaining invites
+    // close." Only invites still genuinely open (INVITED/VIEWED/QUOTED) are
+    // closed here -- one already DECLINED or NO_RESPONSE keeps that more
+    // specific terminal reason rather than being overwritten. Per the third
+    // invariant, the notice posted to each closed invite's own thread names
+    // no price and no winner -- a losing supplier learns only that this RFQ
+    // was decided, never who won or at what rate.
+    const others = await tx.rfqInvite.findMany({
+      where: { rfqId, id: { not: quote.rfqInviteId }, status: { in: ["INVITED", "VIEWED", "QUOTED"] } },
+      select: { id: true, threadId: true },
+    });
+    for (const other of others) {
+      await tx.rfqInvite.update({ where: { id: other.id }, data: { status: "CLOSED_NOT_SELECTED" } });
+      await tx.message.create({
+        data: {
+          threadId: other.threadId,
+          senderRole: "SYSTEM",
+          senderId: "system",
+          kind: "SYSTEM",
+          body: "This RFQ has been awarded to another supplier. Thank you for your quote.",
+        },
+      });
+    }
+
     return created;
   });
 

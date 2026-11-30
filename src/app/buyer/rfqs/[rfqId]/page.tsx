@@ -89,6 +89,15 @@ export default function RfqDetailPage({ params }: { params: Promise<{ rfqId: str
   const [acceptBusy, setAcceptBusy] = useState<string | null>(null);
   const [acceptError, setAcceptError] = useState<string | null>(null);
 
+  const [negotiateFor, setNegotiateFor] = useState<string | null>(null);
+  const [buyerGoal, setBuyerGoal] = useState("");
+  const [negotiateBusy, setNegotiateBusy] = useState(false);
+  const [negotiateError, setNegotiateError] = useState<string | null>(null);
+  const [draftText, setDraftText] = useState("");
+  const [counterBusy, setCounterBusy] = useState(false);
+  const [counterError, setCounterError] = useState<string | null>(null);
+  const [threadRefreshKey, setThreadRefreshKey] = useState<Record<string, number>>({});
+
   async function loadRfq() {
     try {
       const data = await api.get<Rfq>(`/api/rfqs/${rfqId}`);
@@ -201,6 +210,44 @@ export default function RfqDetailPage({ params }: { params: Promise<{ rfqId: str
     } catch (err) {
       setAcceptError(err instanceof ApiError ? err.message : "Could not place the order.");
       setAcceptBusy(null);
+    }
+  }
+
+  function openNegotiate(inviteId: string) {
+    setNegotiateFor((prev) => (prev === inviteId ? null : inviteId));
+    setBuyerGoal("");
+    setDraftText("");
+    setNegotiateError(null);
+    setCounterError(null);
+  }
+
+  async function runNegotiate(inviteId: string) {
+    setNegotiateBusy(true);
+    setNegotiateError(null);
+    try {
+      const result = await api.post<{ draftMessage: string; suggestedCounterRatePaise: number | null }>(
+        `/api/invites/${inviteId}/negotiate`,
+        { buyerGoal }
+      );
+      setDraftText(result.draftMessage);
+    } catch (err) {
+      setNegotiateError(err instanceof ApiError ? err.message : "Could not draft a counter-offer.");
+    } finally {
+      setNegotiateBusy(false);
+    }
+  }
+
+  async function sendCounter(inviteId: string) {
+    setCounterBusy(true);
+    setCounterError(null);
+    try {
+      await api.post(`/api/invites/${inviteId}/counter`, { body: draftText, draftedByAgent: true });
+      setNegotiateFor(null);
+      setThreadRefreshKey((prev) => ({ ...prev, [inviteId]: (prev[inviteId] ?? 0) + 1 }));
+    } catch (err) {
+      setCounterError(err instanceof ApiError ? err.message : "Could not send the counter-offer.");
+    } finally {
+      setCounterBusy(false);
     }
   }
 
@@ -344,9 +391,12 @@ export default function RfqDetailPage({ params }: { params: Promise<{ rfqId: str
                   </button>
                   {expanded[row.id] && (
                     <div className="border-t border-zinc-200 p-3 dark:border-zinc-800">
-                      <MessageThread threadId={expanded[row.id].threadId} />
+                      <MessageThread
+                        key={threadRefreshKey[row.id] ?? 0}
+                        threadId={expanded[row.id].threadId}
+                      />
                       {quote && quote.status === "ACTIVE" && (
-                        <div className="mt-3">
+                        <div className="mt-3 flex flex-wrap gap-2">
                           <Button
                             onClick={() => acceptQuote(quote.id)}
                             disabled={acceptBusy === quote.id}
@@ -354,6 +404,63 @@ export default function RfqDetailPage({ params }: { params: Promise<{ rfqId: str
                           >
                             {acceptBusy === quote.id ? "Placing order…" : "Accept this quote & place order"}
                           </Button>
+                          <Button
+                            variant="secondary"
+                            onClick={() => openNegotiate(row.id)}
+                            data-testid="counter-offer-button"
+                          >
+                            {negotiateFor === row.id ? "Cancel" : "Counter-offer"}
+                          </Button>
+                        </div>
+                      )}
+
+                      {negotiateFor === row.id && (
+                        <div className="mt-3 flex flex-col gap-2 rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
+                          <label className="text-xs font-medium text-zinc-500">
+                            What are you hoping for? (e.g. "₹2/kg lower, same terms")
+                          </label>
+                          <input
+                            type="text"
+                            value={buyerGoal}
+                            onChange={(e) => setBuyerGoal(e.target.value)}
+                            placeholder="Your goal for this counter-offer"
+                            data-testid="buyer-goal-input"
+                            className="rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-900"
+                          />
+                          <Button
+                            variant="secondary"
+                            onClick={() => runNegotiate(row.id)}
+                            disabled={negotiateBusy}
+                            data-testid="draft-counter-button"
+                            className="self-start"
+                          >
+                            {negotiateBusy ? "Drafting…" : "Draft counter-offer"}
+                          </Button>
+                          {negotiateError && <ErrorNote message={negotiateError} />}
+
+                          {draftText && (
+                            <>
+                              <label className="text-xs font-medium text-zinc-500">
+                                Review and edit before sending — this goes to the supplier as your own message.
+                              </label>
+                              <textarea
+                                rows={3}
+                                value={draftText}
+                                onChange={(e) => setDraftText(e.target.value)}
+                                data-testid="counter-offer-text"
+                                className="rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-900"
+                              />
+                              <Button
+                                onClick={() => sendCounter(row.id)}
+                                disabled={counterBusy || !draftText.trim()}
+                                data-testid="send-counter-button"
+                                className="self-start"
+                              >
+                                {counterBusy ? "Sending…" : "Send counter"}
+                              </Button>
+                              {counterError && <ErrorNote message={counterError} />}
+                            </>
+                          )}
                         </div>
                       )}
                     </div>

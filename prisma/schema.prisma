@@ -296,6 +296,14 @@ model Order {
   status      OrderStatus @default(CREATED)
   createdAt   DateTime    @default(now())
 
+  // Dispatch bookkeeping (FR: supplier marks dispatch with invoice and
+  // e-way bill numbers -- the BRD's own demo script names this as a
+  // distinct step from delivery confirmation). All three are set together
+  // by POST /api/orders/[orderId]/dispatch; null until then.
+  invoiceNumber  String?
+  ewayBillNumber String?
+  dispatchedAt   DateTime?
+
   hold     Hold?
   disputes Dispute[]
 

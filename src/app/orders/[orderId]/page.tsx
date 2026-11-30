@@ -30,6 +30,9 @@ interface Order {
   buyer: { name: string; buyerProfile: { businessName: string } | null };
   supplier: { name: string; supplierProfile: { businessName: string } | null };
   disputes: Dispute[];
+  invoiceNumber: string | null;
+  ewayBillNumber: string | null;
+  dispatchedAt: string | null;
 }
 
 export default function OrderDetailPage({ params }: { params: Promise<{ orderId: string }> }) {
@@ -44,6 +47,9 @@ export default function OrderDetailPage({ params }: { params: Promise<{ orderId:
   const [disputeOpen, setDisputeOpen] = useState(false);
   const [specField, setSpecField] = useState("quantity");
   const [description, setDescription] = useState("");
+
+  const [invoiceNumber, setInvoiceNumber] = useState("");
+  const [ewayBillNumber, setEwayBillNumber] = useState("");
 
   async function load() {
     try {
@@ -80,10 +86,18 @@ export default function OrderDetailPage({ params }: { params: Promise<{ orderId:
     setDescription("");
   }
 
+  async function submitDispatch(e: React.FormEvent) {
+    e.preventDefault();
+    await runAction("dispatch", () =>
+      api.post(`/api/orders/${orderId}/dispatch`, { invoiceNumber, ewayBillNumber })
+    );
+  }
+
   if (loadError) return <ErrorNote message={loadError} />;
   if (!order) return <Spinner />;
 
   const isBuyer = user?.role === "BUYER";
+  const isSupplier = user?.role === "SUPPLIER";
   const hold = order.hold;
 
   return (
@@ -99,6 +113,48 @@ export default function OrderDetailPage({ params }: { params: Promise<{ orderId:
           <dt className="text-zinc-400">Placed</dt>
           <dd>{new Date(order.createdAt).toLocaleString("en-IN")}</dd>
         </dl>
+      </Card>
+
+      <Card>
+        <h2 className="mb-2 text-sm font-semibold">Dispatch</h2>
+        {order.dispatchedAt ? (
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+            <dt className="text-zinc-400">Invoice</dt>
+            <dd>{order.invoiceNumber}</dd>
+            <dt className="text-zinc-400">E-way bill</dt>
+            <dd>{order.ewayBillNumber}</dd>
+            <dt className="text-zinc-400">Dispatched</dt>
+            <dd>{new Date(order.dispatchedAt).toLocaleString("en-IN")}</dd>
+          </dl>
+        ) : isSupplier && order.status === "CREATED" ? (
+          <form onSubmit={submitDispatch} className="flex flex-wrap items-end gap-2 text-sm">
+            <label className="flex flex-col gap-1">
+              <span className="text-zinc-500">Invoice number</span>
+              <input
+                required
+                data-testid="invoice-number-input"
+                value={invoiceNumber}
+                onChange={(e) => setInvoiceNumber(e.target.value)}
+                className="rounded-lg border border-zinc-300 px-3 py-2 outline-none focus:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-900"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-zinc-500">E-way bill number</span>
+              <input
+                required
+                data-testid="eway-bill-input"
+                value={ewayBillNumber}
+                onChange={(e) => setEwayBillNumber(e.target.value)}
+                className="rounded-lg border border-zinc-300 px-3 py-2 outline-none focus:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-900"
+              />
+            </label>
+            <Button type="submit" disabled={actionBusy === "dispatch"} data-testid="mark-dispatched-button">
+              {actionBusy === "dispatch" ? "Saving…" : "Mark dispatched"}
+            </Button>
+          </form>
+        ) : (
+          <p className="text-sm text-zinc-500">Not dispatched yet.</p>
+        )}
       </Card>
 
       <Card>
