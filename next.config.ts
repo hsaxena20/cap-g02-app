@@ -8,6 +8,16 @@ const nextConfig: NextConfig = {
   // Suspense-boundary requirement (every client hook / fetch needs an
   // explicit streaming boundary) buys nothing and only adds friction -- off.
   cacheComponents: false,
+  // Prisma's generator writes its query-engine binary next to the generated
+  // client at src/generated/prisma (a custom `output`, outside node_modules,
+  // per prisma/schema.prisma). Next's serverless file tracer doesn't walk
+  // that location by default, so without this the engine binary silently
+  // gets left out of every API route's deployment bundle -- the route still
+  // builds and deploys cleanly, it just throws PrismaClientInitializationError
+  // ("could not locate the Query Engine") the moment it runs in production.
+  outputFileTracingIncludes: {
+    "/**/*": ["./src/generated/prisma/**/*"],
+  },
   turbopack: {
     rules: {
       "*.css": {
