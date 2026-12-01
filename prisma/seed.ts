@@ -334,7 +334,15 @@ async function seedHistory(buyers: { id: string }[], suppliers: Awaited<ReturnTy
   return touchedParties;
 }
 
-async function main() {
+/**
+ * Exported (not just run below) so the one-shot
+ * POST /api/demo/seed route -- gated the same way as every other
+ * src/app/api/demo/* route, DEMO_MODE-only, 404 otherwise -- can call this
+ * exact function against a fresh deployment's database without a shell.
+ * This keeps the actual seeding logic in one place; the route is just a
+ * remote trigger for it.
+ */
+export async function main() {
   console.log("Clearing existing data...");
   await clear();
 
@@ -362,11 +370,19 @@ async function main() {
   );
 }
 
-main()
-  .catch((err) => {
-    console.error(err);
-    process.exitCode = 1;
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+// Only auto-run when this file is actually the CLI entry point (`tsx
+// prisma/seed.ts`), not when the route above imports `main` from it --
+// otherwise every cold start of that route would re-seed (and the route's
+// own prisma connection would get disconnected out from under it by the
+// .finally() below, which is scoped to this script's own PrismaClient).
+const isCliEntryPoint = process.argv[1] !== undefined && import.meta.url === `file://${process.argv[1]}`;
+if (isCliEntryPoint) {
+  main()
+    .catch((err) => {
+      console.error(err);
+      process.exitCode = 1;
+    })
+    .finally(async () => {
+      await prisma.$disconnect();
+    });
+}
