@@ -41,12 +41,33 @@ export async function POST(
     where: { productTypes: { has: specCard.productType } },
     select: { userId: true, businessName: true, city: true, productTypes: true, minOrderQty: true },
   });
+
+  // Each candidate's most recent TrackRecord, if RecordService has ever
+  // computed one for them -- see MatchCandidate's own comment on why only
+  // disputeRate/medianResponseHours/orderCount are read here, never
+  // onTimeRate/specMatchRate. TrackRecord rows aren't upserted (recompute
+  // appends a new row each time, so history is kept), so "current" means
+  // the latest by computedAt per party.
+  const trackRecords = await Promise.all(
+    suppliers.map((s) =>
+      prisma.trackRecord.findFirst({
+        where: { partyId: s.userId },
+        orderBy: { computedAt: "desc" },
+        select: { disputeRate: true, medianResponseHours: true, orderCount: true },
+      })
+    )
+  );
+  const trackRecordBySupplierId = new Map(
+    suppliers.map((s, i) => [s.userId, trackRecords[i]] as const)
+  );
+
   const candidates: MatchCandidate[] = suppliers.map((s) => ({
     supplierId: s.userId,
     businessName: s.businessName,
     city: s.city,
     productTypes: s.productTypes,
     minOrderQty: s.minOrderQty,
+    trackRecord: trackRecordBySupplierId.get(s.userId) ?? undefined,
   }));
 
   const run = await agentAdapter.run<MatchAgentInput, MatchAgentOutput>({

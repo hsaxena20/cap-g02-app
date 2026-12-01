@@ -147,6 +147,9 @@ interface Candidate {
   city: string;
   productTypes: string[];
   minOrderQty: number;
+  // Only the fields that are real today -- see MatchCandidate's own
+  // comment on why onTimeRate/specMatchRate are never read here.
+  trackRecord?: { disputeRate: number; medianResponseHours: number; orderCount: number };
 }
 
 function matchOutput(userMessage: string) {
@@ -164,12 +167,24 @@ function matchOutput(userMessage: string) {
     .filter((c) => quantity === null || c.minOrderQty <= quantity)
     .map((c) => {
       const sameCity = city !== null && c.city.toLowerCase() === city.toLowerCase();
-      // Lower MOQ relative to the requested quantity is a better fit; same
-      // city is a meaningful tie-breaker boost.
-      const score = (sameCity ? -1_000_000 : 0) + c.minOrderQty;
+      const hasHistory = (c.trackRecord?.orderCount ?? 0) > 0;
+      // Lower MOQ relative to the requested quantity is the primary fit
+      // signal, same city a meaningful boost. Track record only breaks
+      // ties among candidates already close on fit -- a tiny nudge, never
+      // enough to outrank a clearly better product/MOQ/city match -- and a
+      // supplier with no history yet (hasHistory false) gets no nudge
+      // either way, not a penalty.
+      const trackRecordNudge = hasHistory
+        ? c.trackRecord!.disputeRate * 1000 + c.trackRecord!.medianResponseHours
+        : 0;
+      const score = (sameCity ? -1_000_000 : 0) + c.minOrderQty + trackRecordNudge;
       const reasonParts = [`handles ${c.productTypes.join("/")}`, `MOQ ${c.minOrderQty}`];
       if (quantity !== null) reasonParts.push(c.minOrderQty <= quantity ? "within the requested volume" : "above the requested volume");
       if (sameCity) reasonParts.push(`same city as the buyer (${c.city})`);
+      if (hasHistory) {
+        const disputePct = Math.round(c.trackRecord!.disputeRate * 100);
+        reasonParts.push(`${disputePct}% dispute rate across ${c.trackRecord!.orderCount} orders`);
+      }
       return { supplierId: c.supplierId, rankReason: reasonParts.join(", "), score };
     })
     .sort((a, b) => a.score - b.score)

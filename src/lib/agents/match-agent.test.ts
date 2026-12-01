@@ -34,4 +34,33 @@ describe("MatchAgent", () => {
 
     expect(result.output.shortlist).toEqual([{ supplierId: "s1", rankReason: "good fit" }]);
   });
+
+  it("passes a candidate's trackRecord through to the model, when one is present", async () => {
+    const candidates = [
+      {
+        supplierId: "s1",
+        businessName: "A",
+        city: "Indore",
+        productTypes: ["WOVEN_HDPE_BAG"],
+        minOrderQty: 100,
+        trackRecord: { disputeRate: 0.1, medianResponseHours: 6, orderCount: 4 },
+      },
+      { supplierId: "s2", businessName: "B", city: "Indore", productTypes: ["WOVEN_HDPE_BAG"], minOrderQty: 100 },
+    ];
+    let seenInput: unknown;
+    const llm = fakeLlmAdapter((input) => {
+      seenInput = JSON.parse(input.messages[1].content);
+      return { shortlist: [] };
+    });
+    const handler = createMatchAgentHandler();
+    await handler({ specCard: SPEC_CARD, candidates }, { llm, ...CTX });
+
+    expect((seenInput as { candidates: typeof candidates }).candidates[0].trackRecord).toEqual({
+      disputeRate: 0.1,
+      medianResponseHours: 6,
+      orderCount: 4,
+    });
+    // s2 has no history yet -- that's an absent field, not a zeroed-out one.
+    expect((seenInput as { candidates: typeof candidates }).candidates[1].trackRecord).toBeUndefined();
+  });
 });
