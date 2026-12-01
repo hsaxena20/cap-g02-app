@@ -80,4 +80,15 @@ export const prismaSettlementRepo: SettlementRepo = {
     const recipientUserId = to === "BUYER" ? order.buyerId : order.supplierId;
     await notify({ recipientUserId, templateKey, payload, deepLink });
   },
+
+  async getOrderParties(orderId) {
+    const order = await prisma.order.findUnique({
+      where: { id: orderId },
+      select: { buyerId: true, supplierId: true },
+    });
+    if (!order) {
+      throw new Error(`prismaSettlementRepo: no order ${orderId} to resolve parties for`);
+    }
+    return order;
+  },
 };

@@ -40,22 +40,50 @@ function fakeRepo() {
     async notify({ orderId, to, templateKey }) {
       notifications.push({ orderId, to, templateKey });
     },
+    async getOrderParties() {
+      return { buyerId: BUYER_ID, supplierId: SUPPLIER_ID };
+    },
   };
 
   return { repo, holds, systemMessages, notifications };
 }
 
+function fakeRecordService() {
+  const recomputed: string[] = [];
+  return {
+    recordService: {
+      async recompute(partyId: string) {
+        recomputed.push(partyId);
+        return {
+          onTimeRate: 0,
+          specMatchRate: 0,
+          medianResponseHours: 0,
+          disputeRate: 0,
+          orderCount: 0,
+        };
+      },
+    },
+    recomputed,
+  };
+}
+
+const BUYER_ID = "buyer-1";
+const SUPPLIER_ID = "supplier-1";
+
 describe("SettlementService", () => {
   let ctx: ReturnType<typeof fakeRepo>;
+  let record: ReturnType<typeof fakeRecordService>;
   let service: ReturnType<typeof createSettlementService>;
   const ORDER_ID = "order-1";
   const AMOUNT_PAISE = 50_000_00;
 
   beforeEach(() => {
     ctx = fakeRepo();
+    record = fakeRecordService();
     service = createSettlementService({
       repo: ctx.repo,
       payment: simulatedPaymentAdapter,
+      recordService: record.recordService,
     });
   });
 
@@ -75,6 +103,10 @@ describe("SettlementService", () => {
       "hold.released",
     ]);
     expect(ctx.notifications.every((n) => n.to === "SUPPLIER")).toBe(true);
+    // RecordService.recompute fires for both parties once the order closes
+    // (on release), not on funding -- see settlement-service.ts's
+    // recomputeBothParties doc comment.
+    expect(record.recomputed.sort()).toEqual([BUYER_ID, SUPPLIER_ID]);
   });
 
   it("auto-releases straight from FUNDED, skipping DELIVERY_CONFIRMED, once the clock is due", async () => {
@@ -89,6 +121,7 @@ describe("SettlementService", () => {
       "hold.funded",
       "hold.released",
     ]);
+    expect(record.recomputed.sort()).toEqual([BUYER_ID, SUPPLIER_ID]);
   });
 
   it("does not auto-release before the clock is due", async () => {
@@ -98,6 +131,7 @@ describe("SettlementService", () => {
 
     const unchanged = await service.autoReleaseIfDue(ORDER_ID, before);
     expect(unchanged.state).toBe("FUNDED");
+    expect(record.recomputed).toEqual([]);
   });
 
   it("freezes a FUNDED hold on dispute and blocks auto-release afterwards", async () => {
@@ -117,6 +151,9 @@ describe("SettlementService", () => {
       "hold.funded",
       "dispute.raised",
     ]);
+    // dispute() recomputes too -- disputeRate changes the moment a dispute
+    // is raised, it doesn't wait for resolution.
+    expect(record.recomputed.sort()).toEqual([BUYER_ID, SUPPLIER_ID]);
   });
 
   it("rejects funding a hold that is not INITIATED", async () => {

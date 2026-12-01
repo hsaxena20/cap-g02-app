@@ -1,5 +1,6 @@
 import type { PaymentAdapter } from "@/lib/adapters/payment/types";
 import type { HoldRecord, SettlementRepo, SettlementService } from "./types";
+import type { RecordService } from "@/lib/services/record/types";
 
 const DEFAULT_AUTO_RELEASE_WINDOW_MS = 72 * 60 * 60 * 1000; // 72 hours, per the BRD
 
@@ -19,9 +20,10 @@ function rupees(paise: number): string {
 export function createSettlementService(options: {
   repo: SettlementRepo;
   payment: PaymentAdapter;
+  recordService: Pick<RecordService, "recompute">;
   autoReleaseWindowMs?: number;
 }): SettlementService {
-  const { repo, payment } = options;
+  const { repo, payment, recordService } = options;
   const windowMs = options.autoReleaseWindowMs ?? DEFAULT_AUTO_RELEASE_WINDOW_MS;
 
   async function requireHold(orderId: string): Promise<HoldRecord> {
@@ -30,6 +32,25 @@ export function createSettlementService(options: {
       throw new Error(`SettlementService: no Hold exists for order ${orderId}`);
     }
     return hold;
+  }
+
+  /**
+   * RecordService's own doc comment: "Called after each order closes or
+   * dispute resolves." A release and a dispute both change one or both
+   * parties' TrackRecord-relevant history (disputeRate immediately; order
+   * count and response times as more of the schema's gaps close -- see
+   * prisma-record-repo.ts). Never let a failure here fail the settlement
+   * transition that triggered it -- a stale TrackRecord is a staleness bug,
+   * not a reason to leave a Hold stuck mid-transition.
+   */
+  async function recomputeBothParties(orderId: string): Promise<void> {
+    try {
+      const { buyerId, supplierId } = await repo.getOrderParties(orderId);
+      await recordService.recompute(buyerId);
+      await recordService.recompute(supplierId);
+    } catch (err) {
+      console.error(`SettlementService: TrackRecord recompute failed for order ${orderId}`, err);
+    }
   }
 
   async function release(hold: HoldRecord): Promise<HoldRecord> {
@@ -53,6 +74,7 @@ export function createSettlementService(options: {
       payload: { amountPaise: hold.amountPaise, providerRef: movement.providerRef },
       deepLink: `/orders/${hold.orderId}`,
     });
+    await recomputeBothParties(hold.orderId);
     return updated;
   }
 
@@ -152,6 +174,7 @@ export function createSettlementService(options: {
         payload: {},
         deepLink: `/orders/${orderId}`,
       });
+      await recomputeBothParties(orderId);
       return updated;
     },
   };

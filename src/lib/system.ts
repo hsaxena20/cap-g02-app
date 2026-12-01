@@ -20,17 +20,18 @@ import { createRecordService } from "@/lib/services/record/record-service";
 import { createSettlementService } from "@/lib/services/settlement/settlement-service";
 import { autonomyService } from "@/lib/services/autonomy/autonomy-service";
 
+export const recordService = createRecordService(prismaRecordRepo);
+
 export const settlementService = createSettlementService({
   repo: prismaSettlementRepo,
   payment: simulatedPaymentAdapter,
+  recordService,
 });
 
 export const orchestratorService = createOrchestratorService({
   repo: prismaOrchestratorRepo,
   notifier: consoleInAppNotificationAdapter,
 });
-
-export const recordService = createRecordService(prismaRecordRepo);
 
 export const chaseAgent = createChaseAgent({ repo: prismaChaseRepo });
 

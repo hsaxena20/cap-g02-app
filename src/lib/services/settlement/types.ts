@@ -51,6 +51,13 @@ export interface SettlementRepo {
     payload: unknown;
     deepLink: string;
   }): Promise<void>;
+  /**
+   * Resolves the order's two counterparties, so this service can recompute
+   * both of their TrackRecords after a transition that changes one --
+   * RecordService's own doc comment says it should be "called after each
+   * order closes or dispute resolves"; this is how that actually happens.
+   */
+  getOrderParties(orderId: string): Promise<{ buyerId: string; supplierId: string }>;
 }
 
 export interface SettlementService {
