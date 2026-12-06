@@ -8,7 +8,7 @@
 // constructible from a request-handling path, and this file is not one.
 
 import { randomUUID } from "node:crypto";
-import { PrismaClient } from "../src/generated/prisma/client";
+import { PrismaClient } from "@prisma/client";
 import { formatOnlyVerificationAdapter } from "../src/lib/adapters/verification/format-only";
 import { createRecordService } from "../src/lib/services/record/record-service";
 import { prismaRecordRepo } from "../src/lib/db/prisma-record-repo";

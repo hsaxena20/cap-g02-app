@@ -1,4 +1,4 @@
-import { PrismaClient } from "@/generated/prisma/client";
+import { PrismaClient } from "@prisma/client";
 
 // Standard Next.js dev-mode singleton: without this, hot reload creates a
 // fresh PrismaClient (and a fresh connection pool) on every file change.

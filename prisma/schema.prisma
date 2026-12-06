@@ -14,8 +14,18 @@
 //   both the audit trail and the capstone's evaluation evidence.
 
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  // Deliberately the default (conventional) output location, not a custom
+  // path. A custom `output` repeatedly broke the deployed query-engine
+  // binary on Vercel: the engine search path baked in at build time
+  // (/vercel/path0/...) doesn't match where the lambda actually runs
+  // (/var/task/...) once the client lives outside node_modules, and neither
+  // outputFileTracingIncludes nor Prisma's own nextjs-monorepo-workaround-
+  // plugin resolved it (see git history on this file and next.config.ts for
+  // what was tried). The default node_modules location is the one path
+  // Next.js's Vercel builder has built-in, tested handling for, with zero
+  // extra config.
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
